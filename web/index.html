@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Агент путешествий</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='%231f5c86'/%3E%3Cpath d='M15 9l-4 2-2 4 4-2 2-4z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  /* Токены темы: тёплая «бумага» + чернильный синий (действия/ссылки) + янтарь (только для
+     печати проверки цены — акцент не размывается на всё подряд). Тёмная тема — по системной
+     настройке, ручного переключателя не делаем: задача этого не требует. */
+  :root{
+    --paper:#f6f2ea; --surface:#ffffff; --surface-2:#fbf7f0;
+    --ink:#211d17; --ink-dim:#726657;
+    --line:#ddd3bf; --line-strong:#c8bb9e;
+    --accent:#1f5c86; --accent-ink:#ffffff;
+    /* #96591a на --stamp-bg давал 4.46:1 — чуть ниже порога 4.5:1 для обычного текста (12px);
+       затемнил без смены оттенка, теперь 5.06:1. */
+    --stamp:#8a5216; --stamp-bg:#f3e3cd;
+    --ok:#2f8f5b; --warn:#966313;
+    --danger:#a23c3c; --danger-bg:#f3dcdc;
+    /* Категориальные цвета для разбивки бюджета (дорога/жильё/транспорт на месте/прочее) —
+       фиксированный порядок из проверенной палитры dataviz, не наши хексы: слот всегда
+       значит одну и ту же категорию, чтобы цвет не пришлось перечитывать каждый раз. */
+    --series-1:#2a78d6; --series-2:#eb6834; --series-3:#1baf7a; --series-4:#eda100;
+    --radius:14px; --radius-sm:9px;
+    --font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --font-mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --paper:#141210; --surface:#1c1914; --surface-2:#221e17;
+      --ink:#ece4d4; --ink-dim:#a89b84;
+      --line:#3a3327; --line-strong:#4c4331;
+      --accent:#7fb0d9; --accent-ink:#12212c;
+      --stamp:#e0a860; --stamp-bg:#33291a;
+      --ok:#5fbf87; --warn:#e0a860;
+      --danger:#e08a8a; --danger-bg:#3a2323;
+      --series-1:#3987e5; --series-2:#d95926; --series-3:#199e70; --series-4:#c98500;
+    }
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  /* Визуально скрытый, но доступный экранным читалкам текст — для label без видимой подписи. */
+  .sr-only{
+    position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+    overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
+  }
+  /* Единое видимое кольцо фокуса для всех кнопок и ссылок — иначе оно зависит от дефолта
+     браузера, который на наших цветных/скруглённых элементах местами еле заметен.
+     У #input фокус свой (обводка поля важнее кольца снаружи), его не трогаем. */
+  button:focus-visible, a:focus-visible{
+    outline:2px solid var(--accent); outline-offset:2px;
+  }
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:var(--font-ui); font-size:15px; line-height:1.5;
+    -webkit-text-size-adjust:100%;
+  }
+  .app{display:flex; flex-direction:column; height:100dvh; overflow:hidden;}
+
+  /* Шапка: бренд + статус соединения. Статус — постоянно видимый индикатор, а не тост,
+     потому что состояние связи важно знать в любой момент, а не только в момент обрыва. */
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:10px 16px; border-bottom:1px solid var(--line); flex:none;
+  }
+  .brand{display:flex; align-items:center; gap:8px; font-weight:600; min-width:0;}
+  .brand svg{flex:none; color:var(--accent);}
+  .brand span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .status{display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--ink-dim); flex:none;}
+  .status .dot{width:8px; height:8px; border-radius:50%; background:var(--ink-dim); flex:none;}
+  .status[data-state="online"] .dot{background:var(--ok);}
+  .status[data-state="connecting"] .dot,
+  .status[data-state="reconnecting"] .dot{background:var(--warn); animation:pulse 1.1s ease-in-out infinite;}
+  .status[data-state="offline"] .dot{background:var(--danger);}
+  @keyframes pulse{0%,100%{opacity:1;} 50%{opacity:.3;}}
+  @media (prefers-reduced-motion:reduce){ .status .dot{animation:none;} }
+
+  .demo-strip{
+    flex:none; font-size:12.5px; color:var(--ink-dim); background:var(--surface-2);
+    border-bottom:1px solid var(--line); padding:6px 16px;
+  }
+  .demo-strip b{color:var(--ink);}
+
+  /* [hidden] по умолчанию тоже display:none, но у .banner своё display — без явного правила
+     атрибут перебивается классом, и скрытая плашка всё равно рисуется. Обходим руками. */
+  .banner[hidden]{display:none;}
+  .banner{
+    flex:none; font-size:13px; padding:9px 16px; display:flex; align-items:center;
+    justify-content:space-between; gap:12px; flex-wrap:wrap;
+  }
+  /* «Переподключение» — это ожидаемое временное состояние, не проблема: нейтральный тон,
+     как у демо-плашки. Янтарь оставляем только за штампом проверки цены — не размываем смысл. */
+  .banner[data-kind="info"]{background:var(--surface-2); color:var(--ink-dim); border-bottom:1px solid var(--line);}
+  .banner[data-kind="danger"]{background:var(--danger-bg); color:var(--danger);}
+  .banner button{
+    background:none; border:1px solid currentColor; color:inherit; border-radius:999px;
+    padding:6px 14px; font-size:12.5px; cursor:pointer; flex:none;
+  }
+
+  .scroll{flex:1; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;}
+  .thread{
+    max-width:720px; margin:0 auto; padding:16px; padding-bottom:28px;
+    display:flex; flex-direction:column; gap:14px; min-height:100%;
+  }
+
+  .empty{color:var(--ink-dim); font-size:13.5px; text-align:center; padding:20px 8px; margin:auto;}
+
+  /* Реплики диалога */
+  .msg{display:flex; min-width:0;}
+  .msg.user{justify-content:flex-end;}
+  .msg.agent{justify-content:flex-start;}
+  .bubble{
+    max-width:88%; padding:10px 14px; border-radius:16px; overflow-wrap:break-word;
+    min-width:0; text-wrap:pretty; /* длинный ответ агента — без некрасивых висячих слов */
+    /* done.reply — источник финального текста (docs/backend-contract.md) — может нести
+       собственные переносы строк (например, форматированный вопрос ask_user с нумерованными
+       вариантами: formatQuestion в src/agent.mjs). Без pre-wrap они схлопнутся в одну строку. */
+    white-space:pre-wrap;
+  }
+  .msg.user .bubble{background:var(--accent); color:var(--accent-ink); border-bottom-right-radius:4px;}
+  .msg.agent .bubble{background:var(--surface); border:1px solid var(--line); border-bottom-left-radius:4px;}
+  /* Разметка из ответа модели: абзацы и списки не должны слипаться в стену текста. */
+  .reply-p{margin:0 0 .6em;}
+  .reply-p:last-child{margin-bottom:0;}
+  .reply-list{margin:0 0 .6em; padding-left:1.2em;}
+  .reply-list:last-child{margin-bottom:0;}
+  .reply-list li{margin:.2em 0;}
+
+  /* Ход работы — отдельно от ответа, приглушённым цветом: спутать с итоговым текстом ответа
+     не должно быть визуально возможно. Внутри — две разные по весу строки, не «каша»:
+     progress (грубый шаг, «Ход N: обращаюсь к модели») тише и мельче; tool (конкретный вызов
+     инструмента: что вызвано и что получилось) — жирное имя инструмента + текст-итог, и
+     статус-иконка формой (не только цветом — ✓/!/✕), чтобы отличалась и без цвета. */
+  .trace{
+    font-size:12.5px; color:var(--ink-dim); line-height:1.45;
+    display:flex; flex-direction:column; gap:5px; max-width:92%; min-width:0;
+  }
+  /* Обёртка строк хода работы — отдельный узел, чтобы aria-controls на кнопке-раскрывашке
+     указывал именно на них, а не заодно на саму кнопку. */
+  .trace-lines{display:flex; flex-direction:column; gap:5px;}
+  .trace .line{display:flex; gap:7px; min-width:0; align-items:baseline;}
+  .trace .line .mark{flex:none; width:13px; text-align:center;}
+  .trace .line .txt{overflow-wrap:break-word; min-width:0;}
+  .trace .line.is-progress{opacity:.72; font-size:12px;}
+  .trace .line.is-tool .tool-name{color:var(--ink); font-weight:600;}
+  .trace .line.is-tool .mark{font-weight:700;}
+  .trace .line.is-tool[data-status="ok"] .mark{color:var(--ok);}
+  .trace .line.is-tool[data-status="warning"] .mark{color:var(--warn);}
+  .trace .line.is-tool[data-status="error"] .mark{color:var(--danger);}
+  .cursor{display:inline-block; width:6px; animation:blink 1s step-start infinite;}
+  @media (prefers-reduced-motion:reduce){ .cursor{animation:none;} }
+  @keyframes blink{50%{opacity:0;}}
+  .trace-toggle{
+    align-self:flex-start; font-family:var(--font-ui); font-size:12px; color:var(--accent);
+    background:none; border:none; cursor:pointer;
+    /* Было 2px паддинга — цель нажатия ~19px, ниже разумного минимума. Раздуваем паддингом
+       и гасим отрицательным полем, чтобы соседние строки хода работы не сдвинулись. */
+    padding:8px 6px; margin:-6px -6px -6px -6px;
+  }
+
+  /* Пакет поездки — «билетная» карточка: пунктирные разделители как перфорация корешка,
+     у каждой части — цена моноширинным начертанием и штамп проверки. Это ядро доверия
+     к продукту, поэтому карточка полноширинная и визуально тяжелее обычных бабблов. */
+  .ledger{
+    border:1px solid var(--line-strong); border-radius:var(--radius); background:var(--surface);
+    overflow:hidden;
+  }
+  .ledger-head{
+    display:flex; justify-content:space-between; align-items:baseline; gap:8px;
+    padding:12px 14px; border-bottom:1px dashed var(--line-strong); font-weight:600;
+  }
+  .ledger-head .count{font-weight:400; font-size:12.5px; color:var(--ink-dim);}
+
+  /* Разбивка бюджета — «на что уходят деньги» одним взглядом, до построчной детализации.
+     Один горизонтальный стек: доли видно сразу, а не считая цифры по строкам ниже. */
+  .ledger-budget{
+    padding:14px 14px 12px; border-bottom:1px dashed var(--line-strong);
+    display:flex; flex-direction:column; gap:10px;
+  }
+  .budget-bar{
+    display:flex; gap:2px; height:22px; border-radius:4px; overflow:hidden;
+    background:var(--surface); /* цвет зазора между сегментами — 2px, разделяет части без обводки */
+  }
+  .budget-seg{
+    flex-shrink:0; min-width:2px; transform-origin:left center;
+    transition:transform .48s cubic-bezier(.16,.84,.44,1);
+  }
+  @media (prefers-reduced-motion:reduce){ .budget-seg{transition:none;} }
+  .budget-legend{display:flex; flex-direction:column; gap:6px;}
+  .budget-item{display:flex; align-items:center; gap:8px; font-size:12.5px; min-width:0;}
+  .budget-item .dot{width:9px; height:9px; border-radius:50%; flex:none;}
+  .budget-item .label{color:var(--ink-dim); flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .budget-item .amount{
+    font-family:var(--font-mono); font-variant-numeric:tabular-nums; color:var(--ink);
+    white-space:nowrap; flex:none;
+  }
+  .budget-item .pct{
+    font-family:var(--font-mono); font-variant-numeric:tabular-nums; color:var(--ink-dim);
+    width:34px; text-align:right; flex:none;
+  }
+  .ledger-row{padding:12px 14px; border-bottom:1px dashed var(--line); display:flex; flex-direction:column; gap:6px;}
+  .ledger-row .r1{display:flex; justify-content:space-between; gap:12px; align-items:flex-start;}
+  .ledger-row .title{font-weight:600; font-size:14px;}
+  .ledger-row .subtitle{font-size:12.5px; color:var(--ink-dim); margin-top:2px;}
+  .ledger-row .price{
+    font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:15px;
+    white-space:nowrap; flex:none;
+  }
+  .ledger-row .check{display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:12px;}
+  .ledger-row .check .stamp{
+    font-family:var(--font-mono); color:var(--stamp); background:var(--stamp-bg);
+    padding:2px 8px; border-radius:999px; white-space:nowrap;
+  }
+  .ledger-row .check a{
+    color:var(--accent); text-decoration:none; font-weight:600; white-space:nowrap;
+    padding:4px 2px; margin:-4px -2px; /* цель нажатия была ~17px — дотягиваем до ~24px */
+  }
+  .ledger-row .check a:hover{text-decoration:underline;}
+  .ledger-total{
+    display:flex; justify-content:space-between; align-items:baseline; padding:12px 14px;
+    background:var(--surface-2); font-weight:700;
+  }
+  .ledger-total .price{font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:17px;}
+  .ledger-source{
+    padding:9px 14px; font-size:11.5px; color:var(--ink-dim); border-top:1px solid var(--line);
+    display:flex; gap:4px; flex-wrap:wrap;
+  }
+  .ledger-source a{color:inherit;}
+
+  /* Уточняющий вопрос — кнопки-варианты, не поле ввода: агенту нужен закрытый ответ. */
+  .question{
+    border:1px solid var(--line-strong); border-radius:var(--radius); background:var(--surface);
+    padding:12px 14px; display:flex; flex-direction:column; gap:10px; max-width:88%; min-width:0;
+  }
+  .question .qtext{font-size:14.5px; text-wrap:pretty;}
+  .options{display:flex; flex-wrap:wrap; gap:8px;}
+  .option-btn{
+    border:1px solid var(--accent); color:var(--accent); background:none; padding:8px 14px;
+    border-radius:999px; font-size:13.5px; cursor:pointer; min-height:44px;
+    display:inline-flex; align-items:center; justify-content:center;
+    text-wrap:pretty;
+  }
+  .option-btn:hover:not(:disabled){background:var(--accent); color:var(--accent-ink);}
+  .option-btn:disabled{opacity:.5; cursor:default;}
+  .option-btn.chosen{background:var(--accent); color:var(--accent-ink); opacity:1;}
+
+  .error-note{
+    font-size:13px; color:var(--danger); display:flex; gap:8px; align-items:center; flex-wrap:wrap;
+    background:var(--danger-bg); border-radius:var(--radius-sm); padding:8px 12px; max-width:88%;
+  }
+  .error-note button{
+    border:1px solid currentColor; color:inherit; background:none; border-radius:999px;
+    padding:6px 12px; font-size:12px; cursor:pointer;
+  }
+
+  /* Композер прижат книзу, с учётом чёлки/жестов на телефоне. */
+  .composer-wrap{
+    flex:none; border-top:1px solid var(--line); background:var(--paper);
+    padding:10px 16px calc(10px + env(safe-area-inset-bottom));
+  }
+  .composer{max-width:720px; margin:0 auto; display:flex; gap:8px; align-items:flex-end;}
+  #input{
+    flex:1; min-width:0; resize:none; max-height:140px; min-height:42px;
+    padding:11px 13px; border-radius:var(--radius-sm); border:1px solid var(--line-strong);
+    background:var(--surface); color:var(--ink); font:inherit; font-size:15px; line-height:1.4;
+  }
+  #input:focus{outline:2px solid var(--accent); outline-offset:1px;}
+  #input:disabled{opacity:.6;}
+  #send{
+    flex:none; width:42px; height:42px; border-radius:50%; border:none;
+    background:var(--accent); color:var(--accent-ink); cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #send:disabled{opacity:.4; cursor:default;}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M15 9l-4 2-2 4 4-2 2-4z" fill="currentColor" stroke="none"/>
+      </svg>
+      <span>Агент путешествий</span>
+    </div>
+    <div class="status" id="status" data-state="connecting">
+      <span class="dot"></span><span class="status-text">подключение…</span>
+    </div>
+  </header>
+
+  <div class="demo-strip" id="demoStrip" hidden>
+    Демо-режим — <b>заранее записанный диалог</b>, сервер ещё не подключён. Реальный чат откроется по тому же адресу без <code>?demo=1</code>.
+  </div>
+  <div class="banner" id="banner" role="status" aria-live="polite" hidden></div>
+
+  <div class="scroll" id="scroll">
+    <div class="thread" id="thread">
+      <p class="empty" id="emptyHint">Опишите поездку одним сообщением — города, даты, что важно.
+        Агент найдёт варианты и покажет пакет с ценой и ссылкой на проверку каждой части.</p>
+    </div>
+  </div>
+
+  <div class="composer-wrap">
+    <form class="composer" id="composer">
+      <label for="input" class="sr-only">Сообщение агенту</label>
+      <textarea id="input" rows="1" placeholder="Куда и когда собираетесь?" autocomplete="off"></textarea>
+      <button type="submit" id="send" aria-label="Отправить">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12h14M13 6l6 6-6 6"/>
+        </svg>
+      </button>
+    </form>
+  </div>
+</div>
+
+<script type="module">
+/*
+ * Веб-чат — тонкий канал поверх docs/backend-contract.md:
+ *   POST /message  { sessionId, text }  →  { reply, package?, question? }
+ *   GET  /stream?sessionId=…  →  SSE-события { type: progress | tool | delta | usage | done }
+ *
+ * Поля событий — по контракту:
+ *   progress { message }
+ *   tool     { name, status, summary }             — идёт в «ход работы», отдельно от ответа
+ *   delta    { text }                              — очередной кусок текста финального ответа
+ *   done     { reply, package?, question? }        — конец хода; package и question — целиком,
+ *                                                    не дифф, так проще и надёжнее рисовать заново
+ *   package  { totalRub, breakdown:[{ offerId, component, title, rub, checkedAt, sourceUrl }] }
+ *   question { text, options:[string] }
+ * toLedger переводит package в форму рисовалки (parts/amount/category), category — из component.
+ * Демо-режим (?demo=1) гонит заранее записанные события через тот же handleEvent.
+ */
+
+const scrollEl = document.getElementById('scroll');
+const threadEl = document.getElementById('thread');
+const emptyHintEl = document.getElementById('emptyHint');
+const statusEl = document.getElementById('status');
+const bannerEl = document.getElementById('banner');
+const demoStripEl = document.getElementById('demoStrip');
+const composerEl = document.getElementById('composer');
+const inputEl = document.getElementById('input');
+const sendEl = document.getElementById('send');
+
+const MAX_RECONNECT_ATTEMPTS = 6;
+
+let turnActive = false;
+let currentTurn = null; // { trace, bubbleEl, started, autoFollow }
+let traceIdSeq = 0; // счётчик для id обёртки строк хода работы (aria-controls у кнопки-раскрывашки)
+
+// --- мелкие утилиты форматирования, каждая на своей защите: кривые данные не должны ронять экран ---
+
+function makeId(){
+  if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'sid-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+// sessionStorage, не localStorage: сессия — на вкладку. Две вкладки с одним sessionId
+// получали бы 409 на второй отправке и чужие события в свой поток; переживать
+// перезагрузку страницы сессии достаточно, историю экран всё равно не подгружает.
+function getOrCreateSessionId(){
+  try{
+    let id = sessionStorage.getItem('ozapros.sessionId');
+    if(!id){ id = makeId(); sessionStorage.setItem('ozapros.sessionId', id); }
+    return id;
+  }catch{
+    return makeId(); // приватный режим / заблокировано хранилище — сессия проживёт вкладку
+  }
+}
+
+function fmtMoney(amount, currency){
+  try{
+    return new Intl.NumberFormat('ru-RU', { style:'currency', currency, maximumFractionDigits:0 }).format(amount);
+  }catch{
+    return `${amount} ${currency}`;
+  }
+}
+
+function fmtChecked(iso){
+  try{
+    return new Intl.DateTimeFormat('ru-RU', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }).format(new Date(iso));
+  }catch{
+    return iso;
+  }
+}
+
+// Русское склонение: plural(5, ['шаг','шага','шагов']) → 'шагов'.
+function plural(n, [one, few, many]){
+  const n10 = n % 10, n100 = n % 100;
+  if(n100 >= 11 && n100 <= 14) return many;
+  if(n10 === 1) return one;
+  if(n10 >= 2 && n10 <= 4) return few;
+  return many;
+}
+
+function el(tag, props = {}, children = []){
+  const node = document.createElement(tag);
+  for(const [k, v] of Object.entries(props)){
+    if(v == null) continue;
+    if(k === 'class') node.className = v;
+    else if(k === 'text') node.textContent = v;
+    else if(k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v);
+  }
+  for(const c of [].concat(children)) if(c) node.append(c);
+  return node;
+}
+
+// --- лента диалога ---
+
+function isNearBottom(){
+  return scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight < 120;
+}
+
+function appendToThread(node, forceScroll = false){
+  if(emptyHintEl.isConnected) emptyHintEl.remove();
+  const wasNear = forceScroll || isNearBottom();
+  threadEl.append(node);
+  if(wasNear) requestAnimationFrame(() => { scrollEl.scrollTop = scrollEl.scrollHeight; });
+}
+
+function addUserBubble(text){
+  appendToThread(el('div', { class:'msg user' }, el('div', { class:'bubble', text })), true);
+}
+
+function addAgentBubble(){
+  const bubble = el('div', { class:'bubble' });
+  appendToThread(el('div', { class:'msg agent' }, bubble));
+  return bubble;
+}
+
+function addErrorNote(message, retry){
+  const note = el('div', { class:'error-note', role:'alert' }, [
+    document.createTextNode(message),
+    el('button', { type:'button', text:'Повторить', onclick: retry }),
+  ]);
+  appendToThread(el('div', { class:'msg agent' }, note));
+}
+
+// Ход работы — моноширинный «журнал», сворачивается в одну строку после ответа.
+// Раскрыть можно всегда: рассуждение не прячем совсем, просто не выдаём за ответ.
+function startTrace(){
+  const container = el('div', { class:'trace' });
+  const cursorLine = el('div', { class:'line' }, el('span', { class:'cursor', text:'▌' }));
+  container.append(cursorLine);
+  appendToThread(el('div', { class:'msg agent' }, container));
+  let count = 0;
+  return {
+    addLine(text){
+      count++;
+      const line = el('div', { class:'line' }, [
+        el('span', { class:'mark', text:'▸' }),
+        el('span', { class:'txt', text }),
+      ]);
+      container.insertBefore(line, cursorLine);
+      if(currentTurn?.autoFollow) requestAnimationFrame(() => { scrollEl.scrollTop = scrollEl.scrollHeight; });
+    },
+    finish(){
+      cursorLine.remove();
+      if(count === 0){ container.remove(); return; }
+      // Строки уходят в отдельную обёртку с id — на неё, а не на саму кнопку, указывает
+      // aria-controls; иначе кнопка ссылалась бы сама на себя как на часть управляемой области.
+      const lines = Array.from(container.children);
+      const linesWrap = el('div', { class:'trace-lines', id:`trace-lines-${++traceIdSeq}` });
+      lines.forEach(l => { l.style.display = 'none'; linesWrap.append(l); });
+      container.append(linesWrap);
+      let expanded = false;
+      const toggle = el('button', {
+        class:'trace-toggle', type:'button',
+        'aria-expanded':'false', 'aria-controls':linesWrap.id,
+      });
+      const label = () => {
+        toggle.textContent = expanded ? 'скрыть ход работы ▴' : `ход работы: ${count} ${plural(count, ['шаг','шага','шагов'])} ▾`;
+        toggle.setAttribute('aria-expanded', String(expanded));
+      };
+      label();
+      toggle.addEventListener('click', () => {
+        expanded = !expanded;
+        lines.forEach(l => l.style.display = expanded ? '' : 'none');
+        label();
+      });
+      container.append(toggle);
+    },
+  };
+}
+
+// Категории бюджета — фиксированный порядок и фиксированный цвет на категорию (методика
+// dataviz: цвет обозначает сущность, а не место в сортировке). «Прочее» — приёмник для
+// категории, которой нет в списке, чтобы незнакомое значение не роняло разбивку.
+const BUDGET_CATEGORIES = [
+  { id:'transport', label:'Дорога',                varName:'--series-1' },
+  { id:'lodging',   label:'Жильё',                  varName:'--series-2' },
+  { id:'local',     label:'Транспорт на месте',     varName:'--series-3' },
+  { id:'other',     label:'Прочее',                 varName:'--series-4' },
+];
+const BUDGET_CATEGORY_BY_ID = new Map(BUDGET_CATEGORIES.map(c => [c.id, c]));
+
+function budgetBuckets(parts){
+  const sums = new Map();
+  for(const p of parts){
+    const meta = BUDGET_CATEGORY_BY_ID.get(p.category) ?? BUDGET_CATEGORY_BY_ID.get('other');
+    sums.set(meta.id, (sums.get(meta.id) || 0) + (Number(p.amount) || 0));
+  }
+  return BUDGET_CATEGORIES
+    .map(meta => ({ meta, amount: sums.get(meta.id) || 0 }))
+    .filter(b => b.amount > 0);
+}
+
+// «На что уходят деньги» одним взглядом: один горизонтальный стек по категориям, доля —
+// это ширина сегмента, легенда под ним даёт те же числа текстом (не полагаемся на цвет
+// как единственный носитель смысла). Меньше двух категорий — делить нечего, строк ниже
+// достаточно, чтобы не рисовать бар из одного сплошного цвета.
+function renderBudgetChart(pkg){
+  const buckets = budgetBuckets(pkg.parts);
+  const total = buckets.reduce((s, b) => s + b.amount, 0);
+  if(buckets.length < 2 || total <= 0) return null;
+  const currency = pkg.total?.currency ?? pkg.parts[0]?.currency;
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const bar = el('div', { class:'budget-bar' });
+  const legend = el('div', { class:'budget-legend' });
+  const segs = [];
+
+  buckets.forEach((b, i) => {
+    const pct = b.amount / total * 100;
+    const seg = el('div', {
+      class:'budget-seg',
+      style:`flex:${pct} 0 0; background:var(${b.meta.varName});${reduceMotion ? '' : 'transform:scaleX(0);'}`,
+      title:`${b.meta.label}: ${fmtMoney(b.amount, currency)} · ${Math.round(pct)}%`,
+    });
+    bar.append(seg);
+    segs.push(seg);
+    legend.append(el('div', { class:'budget-item' }, [
+      el('span', { class:'dot', style:`background:var(${b.meta.varName})` }),
+      el('span', { class:'label', text:b.meta.label, title:b.meta.label }),
+      el('span', { class:'amount', text: fmtMoney(b.amount, currency) }),
+      el('span', { class:'pct', text: `${Math.round(pct)}%` }),
+    ]));
+  });
+
+  // Сегменты «наливаются» слева направо с небольшим сдвигом по времени — показывает
+  // именно составление бюджета из частей, а не украшение; при reduced-motion не запускаем совсем.
+  if(!reduceMotion){
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      segs.forEach((s, i) => { s.style.transitionDelay = `${i * 70}ms`; s.style.transform = 'scaleX(1)'; });
+    }));
+  }
+
+  return el('div', { class:'ledger-budget' }, [bar, legend]);
+}
+
+// Пакет поездки: части, цена каждой, штамп времени проверки и ссылка «проверить сейчас».
+// Рисуется целиком заново на каждый done — так пакет никогда не показывает пол-состояния.
+function renderLedger(pkg){
+  const rows = pkg.parts.map(p => {
+    const r1 = el('div', { class:'r1' }, [
+      el('div', {}, [
+        el('div', { class:'title', text:p.title }),
+        p.subtitle ? el('div', { class:'subtitle', text:p.subtitle }) : null,
+      ]),
+      el('span', { class:'price', text: fmtMoney(p.amount, p.currency) }),
+    ]);
+    const check = el('div', { class:'check' }, [
+      el('span', { class:'stamp', text: `проверено ${fmtChecked(p.checkedAt)}` }),
+      el('a', { href:p.sourceUrl, target:'_blank', rel:'noopener noreferrer', text:'проверить сейчас ↗' }),
+    ]);
+    return el('div', { class:'ledger-row' }, [r1, check]);
+  });
+
+  const head = el('div', { class:'ledger-head' }, [
+    el('span', { text:'Пакет поездки' }),
+    el('span', { class:'count', text:`${pkg.parts.length} ${plural(pkg.parts.length, ['часть','части','частей'])}` }),
+  ]);
+  const total = el('div', { class:'ledger-total' }, [
+    el('span', { text:'Итого' }),
+    el('span', { class:'price', text: fmtMoney(pkg.total.amount, pkg.total.currency) }),
+  ]);
+
+  const budgetChart = renderBudgetChart(pkg);
+  const children = [head, budgetChart, ...rows, total];
+  if(pkg.sources?.length){
+    const src = el('div', { class:'ledger-source' }, document.createTextNode('Данные: '));
+    pkg.sources.forEach((s, i) => {
+      if(i > 0) src.append(document.createTextNode(' · '));
+      src.append(el('a', { href:s.url, target:'_blank', rel:'noopener noreferrer', text:s.label }));
+    });
+    children.push(src);
+  }
+  appendToThread(el('div', { class:'ledger' }, children));
+}
+
+// Уточняющий вопрос с готовыми вариантами — свободный текст агент здесь не ждёт.
+function renderQuestion(q, onChoose){
+  const opts = el('div', { class:'options' });
+  q.options.forEach(optText => {
+    const btn = el('button', { class:'option-btn', type:'button', text:optText });
+    btn.addEventListener('click', () => {
+      Array.from(opts.children).forEach(b => b.disabled = true);
+      btn.classList.add('chosen');
+      // Отключение сфокусированной кнопки сбрасывает фокус на <body> — для клавиатуры это
+      // «телепорт» в начало страницы. Держим фокус рядом, пока не появится следующий ход.
+      opts.tabIndex = -1;
+      opts.focus();
+      onChoose(optText);
+    });
+    opts.append(btn);
+  });
+  appendToThread(el('div', { class:'msg agent' }, el('div', { class:'question' }, [
+    el('div', { class:'qtext', text:q.text }),
+    opts,
+  ])));
+}
+
+// --- состояние соединения и хода ---
+
+function setStatus(state){
+  statusEl.dataset.state = state;
+  statusEl.querySelector('.status-text').textContent = {
+    connecting:'подключение…', online:'на связи', reconnecting:'переподключение…', offline:'нет связи',
+  }[state];
+  if(state === 'online' || state === 'connecting'){ bannerEl.hidden = true; return; }
+  bannerEl.hidden = false;
+  bannerEl.dataset.kind = state === 'offline' ? 'danger' : 'info';
+  bannerEl.textContent = '';
+  bannerEl.append(document.createTextNode(
+    state === 'offline' ? 'Нет связи с сервером агента.' : 'Связь прервалась, пробуем переподключиться…'
+  ));
+  if(state === 'offline'){
+    bannerEl.append(el('button', { type:'button', text:'Повторить', onclick: () => { reconnectAttempts = 0; connectStream(); } }));
+  }
+}
+
+let focusWasInComposer = false; // фокус был в поле/кнопке отправки перед disabled — вернуть его по завершении хода
+
+function setTurnActive(active){
+  turnActive = active;
+  if(active){
+    // disabled сфокусированного элемента браузер сам сбрасывает на <body>; запоминаем
+    // только реальное намерение пользователя, а не оставляем автофокус в демо-автопрогоне
+    focusWasInComposer = document.activeElement === inputEl || document.activeElement === sendEl;
+  }
+  sendEl.disabled = active;
+  inputEl.disabled = active;
+  inputEl.placeholder = active ? 'Агент печатает ответ…' : 'Куда и когда собираетесь?';
+  if(!active && focusWasInComposer){
+    inputEl.focus();
+    focusWasInComposer = false;
+  }
+}
+
+function beginTurn(){
+  setTurnActive(true);
+  return { trace: startTrace(), bubbleEl:null, started:false, autoFollow:isNearBottom() };
+}
+
+// Бэкенд шлёт пакет в своей форме (breakdown/rub — см. docs/backend-contract.md),
+// а рисовалка ждёт parts/amount. Переводим здесь: контракт — общий для всех каналов,
+// подгонять его под вёрстку одной страницы нельзя.
+const COMPONENT_LABELS = {
+  transport_out: 'Дорога туда',
+  transport_back: 'Дорога обратно',
+  lodging: 'Жильё',
+  local_transport: 'Местный транспорт',
+  day_plan: 'План по дням',
+};
+
+// component бэкенда → категория разбивки бюджета (BUDGET_CATEGORIES); без неё все части
+// падали в «Прочее», и диаграмма никогда не рисовалась для настоящего пакета.
+const COMPONENT_CATEGORY = {
+  transport_out: 'transport', transport_back: 'transport', lodging: 'lodging', local_transport: 'local',
+};
+
+function toLedger(pkg){
+  const parts = (pkg.breakdown ?? []).map(b => ({
+    title: b.title ?? COMPONENT_LABELS[b.component] ?? b.component,
+    subtitle: COMPONENT_LABELS[b.component] ?? null,
+    amount: b.rub,
+    currency: 'RUB',
+    category: COMPONENT_CATEGORY[b.component] ?? 'other',
+    checkedAt: b.checkedAt,
+    sourceUrl: b.sourceUrl,
+  }));
+  return { parts, total: { amount: pkg.totalRub, currency: 'RUB' }, sources: pkg.sources ?? [] };
+}
+
+// Понятные имена инструментов: пользователь должен видеть, как агент пришёл к ответу,
+// а не служебные идентификаторы. Итог инструмента уже приходит одной строкой в summary.
+const TOOL_LABELS = {
+  search_offers: 'Поиск предложений',
+  price_package: 'Расчёт пакета',
+  route_cost: 'Стоимость доезда',
+  nearby_dates: 'Цены на соседние даты',
+  departure_board: 'Табло вылетов',
+  ask_user: 'Уточняющий вопрос',
+};
+const TOOL_MARK = { ok: '✓', warning: '!', error: '✕' };
+
+function formatToolLine(evt){
+  const label = TOOL_LABELS[evt.name] ?? evt.name ?? 'Инструмент';
+  const mark = TOOL_MARK[evt.status] ?? '·';
+  return evt.summary ? `${mark} ${label}: ${evt.summary}` : `${mark} ${label}`;
+}
+
+// Модель нет-нет да и ответит разметкой, сколько ей ни запрещай в промпте. Показываем её
+// по-человечески, но сначала экранируем: текст приходит от модели, а она читает данные
+// снимка — вставлять его в разметку как есть нельзя.
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+
+function renderMarkdown(target, raw){
+  const text = String(raw ?? '').trim();
+  target.innerHTML = '';
+  // Строки таблицы-разделителя вида |---|---| смысла не несут, а выглядят мусором.
+  const lines = text.split('\n').filter(l => !/^\s*\|[\s|:-]+\|\s*$/.test(l));
+  let list = null;
+  for(const line of lines){
+    const t = line.trim();
+    if(!t){ list = null; continue; }
+    const bullet = t.match(/^[-*•]\s+(.*)$/);
+    const html = escapeHtml(bullet ? bullet[1] : t)
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|\s)\*(?!\s)(.+?)(?<!\s)\*(?=\s|$)/g, '$1<em>$2</em>');
+    if(bullet){
+      if(!list){ list = document.createElement('ul'); list.className = 'reply-list'; target.append(list); }
+      const li = document.createElement('li');
+      li.innerHTML = html;
+      list.append(li);
+    } else {
+      list = null;
+      const p = document.createElement('p');
+      p.className = 'reply-p';
+      p.innerHTML = html;
+      target.append(p);
+    }
+  }
+  if(!target.childNodes.length) target.textContent = text;
+}
+
+function handleEvent(evt){
+  // done без активного хода — чужой или повторный (см. sendMessage): рисовать нечего
+  if(evt.type === 'done' && !turnActive) return;
+  if(!currentTurn) currentTurn = beginTurn();
+  switch(evt.type){
+    case 'progress':
+      // У progress текст лежит в message. Раньше здесь читали evt.text, которого нет
+      // ни у одного события, — от этого весь ход работы состоял из пустых строк.
+      currentTurn.trace.addLine(evt.message ?? '');
+      break;
+    case 'tool':
+      currentTurn.trace.addLine(formatToolLine(evt));
+      break;
+    case 'delta':
+      if(!currentTurn.started){ currentTurn.started = true; currentTurn.bubbleEl = addAgentBubble(); }
+      currentTurn.bubbleEl.textContent += evt.text ?? '';
+      if(currentTurn.autoFollow) requestAnimationFrame(() => { scrollEl.scrollTop = scrollEl.scrollHeight; });
+      break;
+    case 'done':
+      currentTurn.trace.finish();
+      // Текст пользователю — всегда из done.reply (контракт): пути ask_user, отказа модели и
+      // лимита ходов приходят без delta, пузыря ещё нет — создаём. Вопрос с вариантами
+      // рисуем кнопками вместо reply, где те же варианты пронумерованы текстом.
+      if(evt.question){
+        if(currentTurn.bubbleEl) renderMarkdown(currentTurn.bubbleEl, evt.reply ?? '');
+      } else {
+        if(!currentTurn.bubbleEl) currentTurn.bubbleEl = addAgentBubble();
+        renderMarkdown(currentTurn.bubbleEl, evt.reply ?? '');
+      }
+      if(evt.package?.breakdown?.length) renderLedger(toLedger(evt.package));
+      if(evt.question) renderQuestion(evt.question, choice => sendMessage(choice));
+      setTurnActive(false);
+      currentTurn = null;
+      break;
+    default:
+      break; // неизвестный тип события — не роняем поток, просто игнорируем
+  }
+}
+
+// --- живой канал: EventSource на приём, fetch на отправку (это два разных провала, не один) ---
+
+const sessionId = getOrCreateSessionId();
+let es = null;
+let reconnectAttempts = 0;
+let reconnectTimer = null;
+
+function connectStream(){
+  clearTimeout(reconnectTimer);
+  if(es){ es.close(); }
+  setStatus(reconnectAttempts > 0 ? 'reconnecting' : 'connecting');
+  if(typeof EventSource === 'undefined'){ setStatus('offline'); return; }
+  try{
+    es = new EventSource(`/stream?sessionId=${encodeURIComponent(sessionId)}`);
+  }catch{
+    scheduleReconnect();
+    return;
+  }
+  es.onopen = () => { reconnectAttempts = 0; setStatus('online'); };
+  es.onmessage = (e) => {
+    let data;
+    try{ data = JSON.parse(e.data); }catch{ return; } // кривое событие — пропускаем, не падаем
+    handleEvent(data);
+  };
+  es.onerror = () => {
+    if(es.readyState === EventSource.CLOSED) scheduleReconnect();
+    else setStatus('reconnecting');
+  };
+}
+
+function scheduleReconnect(){
+  reconnectAttempts++;
+  if(reconnectAttempts > MAX_RECONNECT_ATTEMPTS){ setStatus('offline'); return; }
+  setStatus('reconnecting');
+  const delay = Math.min(1000 * 2 ** (reconnectAttempts - 1), 15000);
+  reconnectTimer = setTimeout(connectStream, delay);
+}
+
+async function sendMessage(text){
+  const trimmed = (text ?? '').trim();
+  if(!trimmed || turnActive) return;
+  addUserBubble(trimmed);
+  if(isDemo){ demoReply(trimmed); return; }
+  setTurnActive(true);
+  try{
+    const res = await fetch('/message', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ sessionId, text: trimmed }),
+    });
+    if(!res.ok) throw new Error('http_' + res.status);
+    // Обычно done уже пришёл по /stream. Но у потока нет буфера (контракт): если ход завершился,
+    // пока EventSource переподключался, done потерян — тогда ответ берём из тела POST.
+    // Секунда — запас на то, что done ещё в пути между двумя соединениями.
+    const body = await res.json();
+    const turn = currentTurn;
+    setTimeout(() => { if(turnActive && currentTurn === turn) handleEvent({ type:'done', ...body }); }, 1000);
+  }catch{
+    setTurnActive(false);
+    addErrorNote('Не удалось отправить сообщение.', () => sendMessage(trimmed));
+  }
+}
+
+// --- демо-режим: заранее записанный диалог, включается ?demo=1 в адресе ---
+// События в форме контракта идут через тот же handleEvent, что и живой канал —
+// экран проверяется одним и тем же кодом что в демо, что при настоящем сервере.
+
+const DEMO_OFFERS = {
+  transport: {
+    component:'transport_out', title:'Билет Санкт-Петербург ⇄ Екатеринбург, Аэрофлот, туда 22.09, обратно 24.09', rub:16508,
+    checkedAt:'2026-09-13T16:45:00+03:00',
+    sourceUrl:'https://www.aeroflot.ru/sb/app/ru-ru#/search?adults=1&cabin=economy&children=0&infants=0&routes=LED.20260922.SVX-SVX.20260924.LED',
+  },
+  lodging: {
+    component:'lodging', title:'Отель «Tea Rose», 22–24 сентября, 2 ночи, 1 гость', rub:6400,
+    checkedAt:'2026-09-13T16:27:00+03:00',
+    sourceUrl:'https://ostrovok.ru/hotel/russia/yekaterinburg/mid7818865/tea_rose_hotel/?dates=22.09.2026-24.09.2026&guests=1',
+  },
+  taxi: {
+    component:'local_transport', title:'Трансфер аэропорт ⇄ отель, такси по городскому тарифу', rub:1598,
+    checkedAt:'2026-09-13T16:33:00+03:00',
+    sourceUrl:'https://taxi.yandex.ru/ekb/tariff/',
+  },
+};
+
+function demoPackage(withTaxi){
+  const breakdown = withTaxi ? [DEMO_OFFERS.transport, DEMO_OFFERS.lodging, DEMO_OFFERS.taxi]
+                             : [DEMO_OFFERS.transport, DEMO_OFFERS.lodging];
+  return {
+    totalRub: breakdown.reduce((s, b) => s + b.rub, 0), breakdown,
+    // ссылка появляется только когда пакет действительно опирается на расписания —
+    // здесь это время прямого рейса, упомянутое в ответе (п. 2.3.5 требует ссылку рядом с их данными)
+    sources: withTaxi ? [{ label:'Расписания рейсов — Яндекс Расписания', url:'https://rasp.yandex.ru/' }] : [],
+  };
+}
+
+// Шаг сценария — [задержка мс, событие контракта | функция]. Слова ответа — отдельные delta,
+// чтобы текст «печатался» так же, как при стриминге модели.
+const progress = (message) => ({ type:'progress', message });
+const typed = (text) => text.split(' ').map((w, i) => [40, { type:'delta', text:(i ? ' ' : '') + w }]);
+
+function playDemo(steps, i = 0){
+  if(i >= steps.length) return;
+  const [delay, step] = steps[i];
+  setTimeout(() => { typeof step === 'function' ? step() : handleEvent(step); playDemo(steps, i + 1); }, delay);
+}
+
+function runDemo(){
+  demoStripEl.hidden = false;
+  setStatus('connecting');
+  setTimeout(() => setStatus('online'), 450);
+  // спланированный обрыв связи — чтобы состояние «переподключение» было видно без сервера
+  setTimeout(() => setStatus('reconnecting'), 6200);
+  setTimeout(() => setStatus('online'), 7900);
+
+  const reply = 'Нашёл билеты «туда-обратно» рейсом Аэрофлота и отель в 10 минутах от центра. Уточню один момент, чтобы пакет был точным.';
+  playDemo([
+    [700, () => { addUserBubble('Хочу на выходные в Екатеринбург из Питера, 22–24 сентября, подешевле.'); setTurnActive(true); }],
+    [500, progress('Читаю условия поездки…')],
+    [950, progress('Ищу билеты туда и обратно…')],
+    [1150, progress('Агрегатор — от 16 881 ₽, на сайте перевозчика дешевле: беру его')],
+    [850, progress('Ищу жильё в Екатеринбурге…')],
+    [1000, progress('Отель «Tea Rose» — 10 минут от центра, 2 ночи')],
+    [750, progress('Считаю пакет…')],
+    ...typed(reply),
+    [900, { type:'done', reply, package: demoPackage(false),
+            question:{ text:'Нужен трансфер от аэропорта до отеля, или доедете сами?', options:['Такси от агента', 'Доеду сам, спасибо'] } }],
+  ]);
+}
+
+function demoReply(text){
+  setTurnActive(true);
+  const isOption = ['Такси от агента', 'Доеду сам, спасибо'].includes(text);
+  if(!isOption){
+    // свободный ввод в демо не разбирается — честно говорим об этом, а не имитируем понимание
+    const reply = 'Это демо с заранее записанным диалогом — свободный ввод здесь не обрабатывается. Смотрите сценарий выше или откройте страницу без ?demo, когда сервер будет запущен.';
+    playDemo([[350, () => {}], ...typed(reply), [100, { type:'done', reply }]]);
+    return;
+  }
+  const withTaxi = text.startsWith('Такси');
+  const reply = withTaxi
+    ? 'Добавил трансфер такси от аэропорта до отеля по среднему тарифу. Все цены проверены сегодня в одном окне, ссылки на источники — в пакете ниже. Время прямого рейса из Пулково смотрю по Яндекс Расписаниям.'
+    : 'Оставил пакет без трансфера — добираетесь сами. Все цены проверены сегодня в одном окне, ссылки на источники — в пакете ниже.';
+  playDemo([
+    [450, progress(withTaxi ? 'Уточняю стоимость трансфера…' : 'Отмечаю: до отеля доедете сами…')],
+    [900, progress(withTaxi ? 'Такси по городскому тарифу — добавляю в пакет' : 'Пересчитываю пакет без трансфера')],
+    ...typed(reply),
+    [300, { type:'done', reply, package: demoPackage(withTaxi) }],
+  ]);
+}
+
+// --- ввод ---
+
+inputEl.addEventListener('input', () => {
+  inputEl.style.height = 'auto';
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 140) + 'px';
+});
+inputEl.addEventListener('keydown', (e) => {
+  if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); composerEl.requestSubmit(); }
+});
+
+const params = new URLSearchParams(location.search);
+const isDemo = ['1', 'true', 'yes'].includes((params.get('demo') || '').toLowerCase());
+
+composerEl.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = inputEl.value;
+  inputEl.value = '';
+  inputEl.style.height = 'auto';
+  sendMessage(text);
+});
+
+if(isDemo) runDemo();
+else connectStream();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# Ключи и локальные настройки — в git не попадают
+.env
+.env.local
+.env.*.local
+
+# Снимки данных и отчёты прогонов
+/snapshots/
+/reports/
+
+node_modules/
+.DS_Store
+
+# Файл сессий SQLite — рантайм-данные, не код
+/data/

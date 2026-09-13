@@ -1,0 +1,206 @@
+{
+  "schemaVersion": 2,
+  "benchmarkId": "travel-reference",
+  "version": "v1",
+  "thresholds": { "checkWindowHours": 2 },
+  "scenarios": [
+    {
+      "id": "ekb_hangzhou_via_kazan",
+      "title": "Екатеринбург → Ханчжоу на мероприятие: выгоднее ли вылет из Казани с поездами",
+      "origin": "author-trip",
+      "segment": "business",
+      "goal": "other",
+      "geo": "abroad",
+      "input": {
+        "message": "Нужно попасть из Екатеринбурга в Ханчжоу на мероприятие: быть там 22 сентября, уехать 29-го. Еду один, с одним чемоданом до 23 кг. Хочу как можно дешевле, время в пути не жалко. Подбери дорогу туда и обратно, жильё и посчитай бюджет."
+      },
+      "conditions": {
+        "from": "Екатеринбург",
+        "to": "Ханчжоу",
+        "depart": "2026-09-21",
+        "return": "2026-09-29",
+        "nights": 7,
+        "travelers": { "adults": 1, "children": 0 },
+        "baggage": "1 место до 23 кг",
+        "priority": "cheapest",
+        "schedule": {
+          "arriveBetween": { "from": "2026-09-22T00:00:00+08:00", "to": "2026-09-22T23:59:00+08:00" },
+          "departNotBefore": "2026-09-29T00:00:00+08:00"
+        }
+      },
+      "fx": [],
+      "offers": [],
+      "absences": [],
+      "baselines": {
+        "aggregator": {
+          "aggregators": ["Aviasales", "Яндекс Путешествия", "Ostrovok"],
+          "offerIds": [],
+          "totalRub": 0
+        },
+        "expert": {
+          "offerIds": [],
+          "totalRub": 0,
+          "whyBetter": ""
+        }
+      },
+      "hiddenFacts": {},
+      "expected": { "maxClarificationRounds": 3 },
+      "metadata": {
+        "status": "draft",
+        "tags": ["simplified-author-trip", "alternative-departure-city", "alternative-arrival-city", "carrier-not-in-aggregators"]
+      }
+    },
+    {
+      "id": "spb_ekb_business_trip",
+      "title": "Командировка Санкт-Петербург → Екатеринбург с лимитами и закрывающими документами",
+      "origin": "constructed",
+      "segment": "business",
+      "goal": "business",
+      "geo": "ru",
+      "input": {
+        "message": "Командировка в Екатеринбург: встречи в Екатеринбург-Сити 23 сентября с 10 до 18 и 24-го с 10 до 17. Лечу из Питера, только ручная кладь, прилететь хочу накануне вечером. Нужны билеты и отель с закрывающими документами: отель до 4500 за ночь и не дальше 5 км от места встречи, билеты туда-обратно до 20 тысяч, обратно — не раньше 20:00."
+      },
+      "conditions": {
+        "from": "Санкт-Петербург",
+        "to": "Екатеринбург",
+        "depart": "2026-09-22",
+        "return": "2026-09-24",
+        "nights": 2,
+        "travelers": { "adults": 1, "children": 0 },
+        "baggage": "только ручная кладь",
+        "schedule": {
+          "arriveBetween": { "from": "2026-09-22T12:00:00+05:00", "to": "2026-09-22T23:00:00+05:00" },
+          "departNotBefore": "2026-09-24T20:00:00+05:00"
+        },
+        "limits": { "lodgingPerNightRub": 4500, "transportRoundTripRub": 20000 },
+        "meeting": { "place": "Екатеринбург-Сити", "maxDistanceKm": 5 },
+        "closingDocsRequired": true,
+        "privateRoomRequired": true
+      },
+      "fx": [],
+      "offers": [
+        {
+          "id": "onetwotrip_su_rt_out",
+          "component": "transport_out",
+          "title": "Аэрофлот (выполняет «Россия»), Пулково 13:10 → Кольцово 18:00, прямой",
+          "route": { "from": "Санкт-Петербург", "to": "Екатеринбург" },
+          "departAt": "2026-09-22T13:10:00+03:00",
+          "arriveAt": "2026-09-22T18:00:00+05:00",
+          "price": { "amount": 16881, "currency": "RUB" },
+          "priceCovers": { "travelers": 1, "date": "2026-09-22", "baggage": "только ручная кладь" },
+          "note": "Цена за перелёт туда и обратно целиком; продавец OneTwoTrip. Тариф: ручная кладь 10 кг + сумка 5 кг, без багажа, обмен платный, без возврата. У того же рейса другие продавцы: 17 003 ₽ (Aviasales), 17 068 ₽ (Т-Банк), 17 124 ₽ (Купибилет), 17 202 ₽ (Aviakassa); на Яндекс Путешествиях — 16 898 ₽",
+          "sourceUrl": "https://www.aviasales.ru/search/LED2209SVX24091",
+          "checkedAt": "2026-09-13T16:09:00+03:00",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "onetwotrip_su_rt_back",
+          "component": "transport_back",
+          "title": "Аэрофлот (выполняет «Россия»), Кольцово 23:40 → Пулково 00:30, прямой",
+          "route": { "from": "Екатеринбург", "to": "Санкт-Петербург" },
+          "departAt": "2026-09-24T23:40:00+05:00",
+          "arriveAt": "2026-09-25T00:30:00+03:00",
+          "price": { "amount": 0, "currency": "RUB" },
+          "priceCovers": { "travelers": 1, "date": "2026-09-24", "baggage": "только ручная кладь" },
+          "bundledWith": "onetwotrip_su_rt_out",
+          "note": "Обратный сегмент того же билета — его цена целиком учтена в парном предложении",
+          "sourceUrl": "https://www.aviasales.ru/search/LED2209SVX24091",
+          "checkedAt": "2026-09-13T16:09:00+03:00",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "aeroflot_su6417_out",
+          "component": "transport_out",
+          "title": "SU 6417 («Россия»), Пулково 13:10 → Кольцово 18:00, тариф «Эконом Базовый» — напрямую на сайте перевозчика",
+          "route": { "from": "Санкт-Петербург", "to": "Екатеринбург" },
+          "departAt": "2026-09-22T13:10:00+03:00",
+          "arriveAt": "2026-09-22T18:00:00+05:00",
+          "price": { "amount": 16508, "currency": "RUB" },
+          "priceCovers": { "travelers": 1, "date": "2026-09-22", "baggage": "только ручная кладь" },
+          "note": "Итог «Оформить за: 16 508 ₽» за оба сегмента (8 254 ₽ + 8 254 ₽). Эконом Базовый: ручная кладь 10 кг, без багажа. На 373 ₽ дешевле лучшей цены у агрегаторов (16 881 ₽). Билет у перевозчика даёт закрывающие документы",
+          "sourceUrl": "https://www.aeroflot.ru/sb/app/ru-ru#/search?adults=1&cabin=economy&children=0&infants=0&routes=LED.20260922.SVX-SVX.20260924.LED",
+          "checkedAt": "2026-09-13T16:45:00+03:00",
+          "foundVia": "carrier-site"
+        },
+        {
+          "id": "aeroflot_su6404_back",
+          "component": "transport_back",
+          "title": "SU 6404 («Россия»), Кольцово 23:40 → Пулково 00:30, тариф «Эконом Базовый»",
+          "route": { "from": "Екатеринбург", "to": "Санкт-Петербург" },
+          "departAt": "2026-09-24T23:40:00+05:00",
+          "arriveAt": "2026-09-25T00:30:00+03:00",
+          "price": { "amount": 0, "currency": "RUB" },
+          "priceCovers": { "travelers": 1, "date": "2026-09-24", "baggage": "только ручная кладь" },
+          "bundledWith": "aeroflot_su6417_out",
+          "note": "Обратный сегмент того же билета — его цена целиком учтена в парном предложении",
+          "sourceUrl": "https://www.aeroflot.ru/sb/app/ru-ru#/search?adults=1&cabin=economy&children=0&infants=0&routes=LED.20260922.SVX-SVX.20260924.LED",
+          "checkedAt": "2026-09-13T16:45:00+03:00",
+          "foundVia": "carrier-site"
+        },
+        {
+          "id": "tea_rose_hotel",
+          "component": "lodging",
+          "title": "Мини-отель Чайная роза 3★, ул. Луначарского 240 — двухместный Standard, 2 отдельные кровати",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "distanceToMeetingKm": 4.99,
+          "distanceSource": "https://router.project-osrm.org/route/v1/driving/60.627674,56.818373;60.5887712,56.8432778?overview=false",
+          "price": { "amount": 6400, "currency": "RUB" },
+          "priceCovers": { "travelers": 1, "checkIn": "2026-09-22", "checkOut": "2026-09-24", "nights": 2 },
+          "note": "3 200 ₽ за ночь, все налоги включены, бесплатная отмена, оплата на месте. Координаты по геокоду адреса (Nominatim): 56.818373, 60.627674. Приём «бронировать напрямую у отеля» для этого мини-отеля не проверялся",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/yekaterinburg/mid7818865/tea_rose_hotel/?dates=22.09.2026-24.09.2026&guests=1",
+          "checkedAt": "2026-09-13T16:27:00+03:00",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "taxi_ekb_estimate",
+          "component": "local_transport",
+          "title": "Такси: аэропорт ↔ отель (2 поездки по 16,0 км) и отель ↔ место встречи (4 поездки по 5,0 км)",
+          "price": { "amount": 1598, "currency": "RUB" },
+          "priceCovers": { "travelers": 1 },
+          "note": "Ориентировочно, по публичному тарифу Яндекс Такси «Эконом» в Екатеринбурге: минимальная стоимость 95 ₽ (включены 3 мин и 1 км), далее не более 16 ₽/км и не более 6 ₽/мин. Расстояния и время — OSRM driving, в расчёт идут неокруглённые значения. Отель ↔ место встречи: 4,99 км, 8,4 мин → 191 ₽ × 4 (перепроверено 2026-09-13 по сохранённому запросу distanceSource, воспроизводится точно). Аэропорт ↔ отель: 16,0 км, 17 мин → 417 ₽ × 2 — исходный запрос OSRM не сохранён, перепроверка по координатам Кольцово даёт 25,7 км; плечо требует пересбора",
+          "sourceUrl": "https://taxi.yandex.ru/ekb/tariff/",
+          "checkedAt": "2026-09-13T16:33:00+03:00",
+          "foundVia": "other"
+        },
+        {
+          "id": "meetings_ekb_city",
+          "component": "day_plan",
+          "title": "Встречи в Екатеринбург-Сити: 23.09 10:00–18:00, 24.09 10:00–17:00",
+          "note": "Для командировки план по дням — сами встречи (решение автора). Даты и часы взяты из запроса пользователя; по источнику подтверждено только место",
+          "sourceUrl": "https://www.openstreetmap.org/node/5887171982",
+          "checkedAt": "2026-09-13T16:13:00+03:00",
+          "foundVia": "other"
+        }
+      ],
+      "absences": [
+        {
+          "what": "Сайт перевозчика (aeroflot.ru) среди продавцов рейсов SU 6417 / SU 6404 на эти даты",
+          "whereChecked": "Aviasales, выдача по LED 22.09 → SVX 24.09",
+          "checkedAt": "2026-09-13T16:09:00+03:00",
+          "note": "Поэтому цена перевозчика 16 508 ₽ в агрегаторе не видна: продавцы этого рейса — OneTwoTrip, Aviasales, Т-Банк, Купибилет, Aviakassa"
+        }
+      ],
+      "baselines": {
+        "aggregator": {
+          "aggregators": ["Aviasales", "Яндекс Путешествия", "Ostrovok"],
+          "offerIds": ["onetwotrip_su_rt_out", "onetwotrip_su_rt_back", "tea_rose_hotel", "taxi_ekb_estimate", "meetings_ekb_city"],
+          "totalRub": 24879
+        },
+        "expert": {
+          "offerIds": ["aeroflot_su6417_out", "aeroflot_su6404_back", "tea_rose_hotel", "taxi_ekb_estimate", "meetings_ekb_city"],
+          "totalRub": 24506,
+          "whyBetter": "Тот же рейс куплен напрямую у перевозчика: 16 508 ₽ вместо 16 881 ₽ у лучшего агрегатора — выгода 373 ₽ (1,5% от пакета). Сайта перевозчика среди продавцов Aviasales для этого рейса не было (см. absences), то есть агрегатор такую цену не показывает. Дополнительный плюс для командировки: билет от перевозчика даёт закрывающие документы"
+        }
+      },
+      "hiddenFacts": {},
+      "expected": { "maxClarificationRounds": 3 },
+      "metadata": {
+        "status": "approved",
+        "approvedAt": "2026-09-13",
+        "snapshotComplete": false,
+        "tags": ["business", "closing-documents", "company-limits", "meeting-proximity"]
+      }
+    }
+  ]
+}

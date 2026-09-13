@@ -1,0 +1,381 @@
+#!/usr/bin/env node
+// Самопроверка src/sources.mjs — без сети и без ключей.
+// Сеть подменяется вручную (глобальный fetch), реальные числа берутся из
+// scenarios/reference-v1.json: координаты плеча такси «отель ↔ место встречи»
+// и его тариф записаны в offers[].note сценария spb_ekb_business_trip.
+//   node src/sources.test.mjs
+import { test, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { routeCost, departureBoard, nearbyDates } from "./sources.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const reference = JSON.parse(
+  readFileSync(join(here, "..", "scenarios", "reference-v1.json"), "utf8"),
+);
+const businessTrip = reference.scenarios.find((s) => s.id === "spb_ekb_business_trip");
+const hangzhouTrip = reference.scenarios.find((s) => s.id === "ekb_hangzhou_via_kazan");
+assert.ok(businessTrip && hangzhouTrip, "в reference-v1.json должны быть оба известных сценария");
+
+const originalFetch = globalThis.fetch;
+const restoreFetch = () => {
+  globalThis.fetch = originalFetch;
+};
+
+// Подмена fetch: считает вызовы и отдаёт то, что скажет impl, — реальная сеть недостижима.
+function stubFetch(impl) {
+  const calls = [];
+  globalThis.fetch = async (url, opts) => {
+    calls.push({ url, opts });
+    return impl(url, opts);
+  };
+  return calls;
+}
+// fetch, который обязан остаться нетронутым — так проверяем, что невалидный вход
+// отсекается до похода в сеть, а не после неудачного запроса.
+function poisonFetch() {
+  globalThis.fetch = async () => {
+    throw new Error("fetch не должен вызываться для этого случая");
+  };
+}
+const okJson = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+const brokenJson = (status) => ({ ok: status >= 200 && status < 300, status, json: async () => { throw new Error("не JSON"); } });
+
+afterEach(restoreFetch); // подмена fetch не должна пережить свою проверку, даже упавшую
+
+// ---- routeCost ----
+// Тариф и координаты — из note предложения taxi_ekb_estimate (плечо «отель ↔ место
+// встречи»): минимум 95 ₽ (включены 1 км и 3 мин), далее 16 ₽/км и 6 ₽/мин.
+const taxiTariff = { base: 95, includedKm: 1, includedMin: 3, perKm: 16, perMin: 6 };
+const meetingCoordUrl = new URL(businessTrip.offers.find((o) => o.id === "tea_rose_hotel").distanceSource);
+const [hotelCoord, meetingCoord] = meetingCoordUrl.pathname
+  .split("/driving/")[1]
+  .split(";")
+  .map((pair) => pair.split(",").map(Number));
+
+await test("routeCost: битые координаты не доходят до сети", async () => {
+  poisonFetch();
+  const r = await routeCost({ from: [60], to: meetingCoord, tariff: taxiTariff });
+  assert.equal(r.rub, undefined);
+  assert.match(r.problem, /from\/to/);
+  assert.ok(r.say);
+});
+
+await test("routeCost: нечисловые координаты не доходят до сети", async () => {
+  poisonFetch();
+  const r = await routeCost({ from: ["60.6", "56.8"], to: meetingCoord, tariff: taxiTariff });
+  assert.match(r.problem, /from\/to/);
+});
+
+await test("routeCost: неполный тариф не доходит до сети", async () => {
+  poisonFetch();
+  const { perMin, ...brokenTariff } = taxiTariff;
+  const r = await routeCost({ from: hotelCoord, to: meetingCoord, tariff: brokenTariff });
+  assert.match(r.problem, /tariff/);
+  assert.ok(r.say.includes("тариф"));
+});
+
+await test("routeCost: сеть недоступна — ошибка как данные, не исключение", async () => {
+  stubFetch(() => {
+    throw new Error("network down");
+  });
+  const r = await routeCost({ from: hotelCoord, to: meetingCoord, tariff: taxiTariff });
+  assert.match(r.problem, /OSRM не ответил/);
+  assert.match(r.problem, /network down/);
+  assert.ok(r.say);
+  assert.equal(r.rub, undefined);
+});
+
+await test("routeCost: OSRM отвечает HTTP-ошибкой", async () => {
+  stubFetch(() => okJson(503, {}));
+  const r = await routeCost({ from: hotelCoord, to: meetingCoord, tariff: taxiTariff });
+  assert.match(r.problem, /HTTP 503/);
+});
+
+await test("routeCost: OSRM отвечает не JSON", async () => {
+  stubFetch(() => brokenJson(200));
+  const r = await routeCost({ from: hotelCoord, to: meetingCoord, tariff: taxiTariff });
+  assert.match(r.problem, /не JSON/);
+});
+
+await test("routeCost: OSRM не построил маршрут", async () => {
+  stubFetch(() => okJson(200, { code: "NoRoute", routes: [] }));
+  const r = await routeCost({ from: hotelCoord, to: meetingCoord, tariff: taxiTariff });
+  assert.match(r.problem, /не построил маршрут/);
+  assert.match(r.problem, /NoRoute/);
+});
+
+await test("routeCost: формула сходится с ценой из снимка (191 ₽ за плечо)", async () => {
+  // Реальный ответ OSRM для координат tea_rose_hotel.distanceSource (проверено на живом сервисе
+  // 2026-09-13): distance 4994.4 м, duration 501.7 с. Ровно на этих числах в снимке сошлось 191 ₽.
+  const calls = stubFetch(() => okJson(200, { code: "Ok", routes: [{ distance: 4994.4, duration: 501.7 }] }));
+  const r = await routeCost({ from: hotelCoord, to: meetingCoord, tariff: taxiTariff });
+  assert.equal(calls.length, 1);
+  assert.ok(Math.abs(r.km - 4.9944) < 1e-6, `km = ${r.km}`);
+  assert.ok(Math.abs(r.minutes - 8.361666667) < 1e-6, `minutes = ${r.minutes}`);
+  assert.equal(Math.round(r.rub), 191, `rub = ${r.rub}`);
+  assert.equal(r.approximate, true);
+  assert.equal(r.sourceUrl, calls[0].url, "sourceUrl обязан быть тем же запросом, что реально ушёл в OSRM");
+});
+
+await test("routeCost: маршрут короче включённых км/минут — платишь base, а не меньше", async () => {
+  stubFetch(async () => okJson(200, { code: "Ok", routes: [{ distance: 300, duration: 60 }] }));
+  const r = await routeCost({
+    from: [60.6, 56.8],
+    to: [60.61, 56.81],
+    tariff: { base: 95, includedKm: 1, includedMin: 3, perKm: 16, perMin: 6 },
+  });
+  assert.equal(r.rub, 95);
+});
+
+// ---- departureBoard ----
+
+await test("departureBoard: пустой iata не доходит до сети", async () => {
+  poisonFetch();
+  const r = await departureBoard({ iata: "   ", date: "2026-09-21" });
+  assert.match(r.problem, /iata/);
+});
+
+await test("departureBoard: битая дата не доходит до сети", async () => {
+  poisonFetch();
+  const r = await departureBoard({ iata: "SVX", date: "2026-13-40" });
+  assert.match(r.problem, /date/);
+});
+
+await test("departureBoard: без ключа — ошибка как данные, сеть не трогаем", async () => {
+  poisonFetch();
+  delete process.env.YANDEX_RASP_API_KEY;
+  const r = await departureBoard({ iata: "SVX", date: "2026-09-21" });
+  assert.match(r.problem, /YANDEX_RASP_API_KEY/);
+  assert.match(r.say, /ключ/);
+});
+
+await test("departureBoard: сеть недоступна", async () => {
+  process.env.YANDEX_RASP_API_KEY = "test-key";
+  stubFetch(() => {
+    throw new Error("timeout");
+  });
+  const r = await departureBoard({ iata: "KZN", date: "2026-09-21" });
+  assert.match(r.problem, /не ответили/);
+  delete process.env.YANDEX_RASP_API_KEY;
+});
+
+await test("departureBoard: HTTP-ошибка с деталью из тела", async () => {
+  process.env.YANDEX_RASP_API_KEY = "test-key";
+  stubFetch(() => okJson(400, { error: "Неверный apikey" }));
+  const r = await departureBoard({ iata: "KZN", date: "2026-09-22" });
+  assert.match(r.problem, /HTTP 400/);
+  assert.match(r.problem, /Неверный apikey/);
+  delete process.env.YANDEX_RASP_API_KEY;
+});
+
+await test("departureBoard: HTTP-ошибка без JSON-тела не падает", async () => {
+  process.env.YANDEX_RASP_API_KEY = "test-key";
+  stubFetch(() => brokenJson(500));
+  const r = await departureBoard({ iata: "KZN", date: "2026-09-23" });
+  assert.match(r.problem, /HTTP 500/);
+  delete process.env.YANDEX_RASP_API_KEY;
+});
+
+await test("departureBoard: успешный ответ — не JSON", async () => {
+  process.env.YANDEX_RASP_API_KEY = "test-key";
+  stubFetch(() => brokenJson(200));
+  const r = await departureBoard({ iata: "KZN", date: "2026-09-24" });
+  assert.match(r.problem, /не JSON/);
+  delete process.env.YANDEX_RASP_API_KEY;
+});
+
+await test("departureBoard: направления группируются, сортируются и несут ссылку на сервис (п. 2.3.5)", async () => {
+  process.env.YANDEX_RASP_API_KEY = "test-key";
+  const schedule = {
+    schedule: [
+      { thread: { title: "Екатеринбург — Пекин", carrier: { title: "Air China" } } },
+      { thread: { title: "Екатеринбург — Пекин", carrier: { title: "Уральские авиалинии" } } },
+      { thread: { title: "Екатеринбург — Стамбул", carrier: { title: "Turkish Airlines" } } },
+      { thread: { title: "Екатеринбург — Стамбул", carrier: { title: "Turkish Airlines" } } },
+      { thread: { title: "Екатеринбург — Анталья", carrier: { title: "Северный Ветер" } } },
+    ],
+  };
+  const calls = stubFetch(() => okJson(200, schedule));
+  const r = await departureBoard({ iata: "SVX", date: "2026-10-01" });
+  assert.equal(calls.length, 1);
+  assert.equal(r.iata, "SVX");
+  assert.equal(r.date, "2026-10-01");
+  assert.deepEqual(r.directions, [
+    { direction: "Екатеринбург — Пекин", flights: 2, carriers: ["Air China", "Уральские авиалинии"] },
+    { direction: "Екатеринбург — Стамбул", flights: 2, carriers: ["Turkish Airlines"] },
+    { direction: "Екатеринбург — Анталья", flights: 1, carriers: ["Северный Ветер"] },
+  ]);
+  assert.equal(r.sourceUrl, "https://rasp.yandex.ru");
+  assert.ok(r.checkedAt);
+  delete process.env.YANDEX_RASP_API_KEY;
+});
+
+await test("departureBoard: кэш отдаёт тот же ответ без повторного запроса", async () => {
+  process.env.YANDEX_RASP_API_KEY = "test-key";
+  const calls = stubFetch(() => okJson(200, { schedule: [] }));
+  const first = await departureBoard({ iata: "LED", date: "2026-09-22" });
+  const second = await departureBoard({ iata: "LED", date: "2026-09-22" });
+  assert.equal(calls.length, 1, "второй вызов с теми же iata/date обязан попасть в кэш");
+  assert.deepEqual(first, second);
+  const third = await departureBoard({ iata: "LED", date: "2026-09-23" });
+  assert.equal(calls.length, 2, "другая дата — другой ключ кэша, новый запрос");
+  delete process.env.YANDEX_RASP_API_KEY;
+});
+
+// ---- nearbyDates ----
+
+await test("nearbyDates: неполные параметры — данных нет, не исключение", () => {
+  const r = nearbyDates({}, { component: "transport_out", from: "A", to: "B", date: "не дата" });
+  assert.deepEqual(r.dates, []);
+  assert.match(r.note, /ISO/);
+});
+
+await test("nearbyDates: снимок пустой/битый не роняет функцию", () => {
+  for (const snapshot of [null, undefined, {}, { priceLadder: "не список" }]) {
+    const r = nearbyDates(snapshot, { component: "transport_out", from: "X", to: "Y", date: "2026-09-21" });
+    assert.deepEqual(r.dates, []);
+  }
+});
+
+await test("nearbyDates: реальный снимок ещё не содержит priceLadder — честный отчёт об этом", () => {
+  // reference-v1.json на сегодня не собирал ленту цен ни для одного сценария (см. отчёт автора
+  // модуля, спорный пункт №1) — так и должно быть отражено, а не выдумано.
+  const r = nearbyDates(reference, {
+    component: "transport_out",
+    from: hangzhouTrip.conditions.from,
+    to: hangzhouTrip.conditions.to,
+    date: hangzhouTrip.conditions.depart,
+  });
+  assert.deepEqual(r.dates, []);
+  assert.match(r.note, /нет ленты цен/);
+  assert.match(r.note, /Екатеринбург/);
+  assert.match(r.note, /Ханчжоу/);
+});
+
+// Синтетическая лента: реальных данных в снимке пока нет (см. выше), поэтому проверяем
+// расчёт на числах из примера в docs/snapshot-format.md (41 324 ₽ / 35 393 ₽ — те же цифры,
+// которыми формат документирован) и достраиваем соседние дни для покрытия окна.
+const ladder = {
+  component: "transport_out",
+  route: { from: "Екатеринбург", to: "Ханчжоу" },
+  source: "Aviasales",
+  sourceUrl: "https://aviasales.example/ekb-hgh",
+  checkedAt: "2026-09-13T18:00:00+03:00",
+  prices: [
+    { date: "2026-09-18", amount: 60000, currency: "RUB" }, // -3 дня, вне окна ±2
+    { date: "2026-09-19", amount: 39000, currency: "RUB" }, // -2
+    { date: "2026-09-20", amount: 41324, currency: "RUB" }, // -1, из docs/snapshot-format.md
+    { date: "2026-09-21", amount: 35393, currency: "RUB" }, // заявленная дата, из docs/snapshot-format.md
+    { date: "2026-09-22", amount: 30000, currency: "RUB" }, // +1
+    { date: "2026-09-23", amount: 28000, currency: "RUB" }, // +2
+    { date: "2026-09-24", amount: 27000, currency: "RUB" }, // +3, вне окна
+  ],
+};
+const expectedWindow = [
+  { date: "2026-09-19", amount: 39000, currency: "RUB", deltaRub: 39000 - 35393 },
+  { date: "2026-09-20", amount: 41324, currency: "RUB", deltaRub: 41324 - 35393 },
+  { date: "2026-09-22", amount: 30000, currency: "RUB", deltaRub: 30000 - 35393 },
+  { date: "2026-09-23", amount: 28000, currency: "RUB", deltaRub: 28000 - 35393 },
+];
+
+await test("nearbyDates: плоская форма snapshot.priceLadder — окно ±2 дня, дельты в рублях", () => {
+  const r = nearbyDates({ priceLadder: [ladder] }, {
+    component: "transport_out",
+    from: "Екатеринбург",
+    to: "Ханчжоу",
+    date: "2026-09-21",
+  });
+  assert.deepEqual(r.dates, expectedWindow);
+  assert.equal(r.note, null);
+  assert.equal(r.source, "Aviasales");
+  assert.equal(r.sourceUrl, ladder.sourceUrl);
+});
+
+await test("nearbyDates: форма snapshot.scenarios[].priceLadder даёт тот же результат", () => {
+  const r = nearbyDates({ scenarios: [{ priceLadder: [ladder] }] }, {
+    component: "transport_out",
+    from: "Екатеринбург",
+    to: "Ханчжоу",
+    date: "2026-09-21",
+  });
+  assert.deepEqual(r.dates, expectedWindow);
+});
+
+await test("nearbyDates: лента в валюте с курсом в ladder.fx — deltaRub пересчитан по курсу (С6)", () => {
+  const cny = {
+    ...ladder,
+    fx: { CNY: { currency: "CNY", rateToRub: 12.5 } },
+    prices: ladder.prices.map((p) => ({ ...p, amount: p.amount / 100, currency: "CNY" })),
+  };
+  const r = nearbyDates({ priceLadder: [cny] }, {
+    component: "transport_out",
+    from: "Екатеринбург",
+    to: "Ханчжоу",
+    date: "2026-09-21",
+  });
+  assert.equal(r.note, null);
+  assert.equal(r.dates[0].deltaRub, Math.round(((39000 - 35393) / 100) * 12.5));
+});
+
+await test("nearbyDates: windowDays сужает окно", () => {
+  const r = nearbyDates({ priceLadder: [ladder] }, {
+    component: "transport_out",
+    from: "Екатеринбург",
+    to: "Ханчжоу",
+    date: "2026-09-21",
+    windowDays: 1,
+  });
+  assert.deepEqual(r.dates.map((d) => d.date), ["2026-09-20", "2026-09-22"]);
+});
+
+await test("nearbyDates: windowDays=0 — сравнивать не с чем, но это не ошибка", () => {
+  const r = nearbyDates({ priceLadder: [ladder] }, {
+    component: "transport_out",
+    from: "Екатеринбург",
+    to: "Ханчжоу",
+    date: "2026-09-21",
+    windowDays: 0,
+  });
+  assert.deepEqual(r.dates, []);
+});
+
+await test("nearbyDates: нет цены на заявленную дату — соседние даты есть, deltaRub null", () => {
+  const noAnchor = { ...ladder, prices: ladder.prices.filter((p) => p.date !== "2026-09-21") };
+  const r = nearbyDates({ priceLadder: [noAnchor] }, {
+    component: "transport_out",
+    from: "Екатеринбург",
+    to: "Ханчжоу",
+    date: "2026-09-21",
+  });
+  assert.ok(r.dates.length > 0);
+  assert.ok(r.dates.every((d) => d.deltaRub === null));
+  assert.match(r.note, /нет цены на саму заявленную дату/);
+});
+
+await test("nearbyDates: валюта не рубль — deltaRub не выдумывается", () => {
+  const cny = { ...ladder, prices: ladder.prices.map((p) => ({ ...p, currency: "CNY" })) };
+  const r = nearbyDates({ priceLadder: [cny] }, {
+    component: "transport_out",
+    from: "Екатеринбург",
+    to: "Ханчжоу",
+    date: "2026-09-21",
+  });
+  assert.ok(r.dates.every((d) => d.deltaRub === null));
+  assert.match(r.note, /не в рублях/);
+  assert.match(r.note, /CNY/);
+});
+
+await test("nearbyDates: маршрут/компонент не совпали — данных нет, а не пусто без причины", () => {
+  const r = nearbyDates({ priceLadder: [ladder] }, {
+    component: "lodging",
+    from: "Екатеринбург",
+    to: "Ханчжоу",
+    date: "2026-09-21",
+  });
+  assert.deepEqual(r.dates, []);
+  assert.match(r.note, /lodging/);
+});
+
