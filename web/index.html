@@ -555,13 +555,13 @@ function renderBudgetChart(pkg){
 // Пакет поездки: части, цена каждой, штамп времени проверки и ссылка «проверить сейчас».
 // Рисуется целиком заново на каждый done — так пакет никогда не показывает пол-состояния.
 function renderLedger(pkg){
-  const rows = pkg.parts.map(p => {
+  const rows = [...pkg.parts, ...(pkg.reference ?? [])].map(p => {
     const r1 = el('div', { class:'r1' }, [
       el('div', {}, [
         el('div', { class:'title', text:p.title }),
         p.subtitle ? el('div', { class:'subtitle', text:p.subtitle }) : null,
       ]),
-      el('span', { class:'price', text: fmtMoney(p.amount, p.currency) }),
+      el('span', { class:'price', text: p.priceText ?? fmtMoney(p.amount, p.currency) }),
     ]);
     const check = el('div', { class:'check' }, [
       el('span', { class:'stamp', text: `проверено ${fmtChecked(p.checkedAt)}` }),
@@ -572,7 +572,7 @@ function renderLedger(pkg){
 
   const head = el('div', { class:'ledger-head' }, [
     el('span', { text:'Пакет поездки' }),
-    el('span', { class:'count', text:`${pkg.parts.length} ${plural(pkg.parts.length, ['часть','части','частей'])}` }),
+    el('span', { class:'count', text:`${rows.length} ${plural(rows.length, ['часть','части','частей'])}` }),
   ]);
   const total = el('div', { class:'ledger-total' }, [
     el('span', { text:'Итого' }),
@@ -683,7 +683,14 @@ function toLedger(pkg){
     checkedAt: b.checkedAt,
     sourceUrl: b.sourceUrl,
   }));
-  return { parts, total: { amount: pkg.totalRub, currency: 'RUB' }, sources: pkg.sources ?? [] };
+  const reference = (pkg.reference ?? []).map(b => ({
+    title: b.title ?? COMPONENT_LABELS[b.component] ?? b.component,
+    subtitle: COMPONENT_LABELS[b.component] ?? null,
+    priceText: typeof b.rub === 'number' ? `${fmtMoney(b.rub, 'RUB')} · вне суммы` : 'вне суммы',
+    checkedAt: b.checkedAt,
+    sourceUrl: b.sourceUrl,
+  }));
+  return { parts, reference, total: { amount: pkg.totalRub, currency: 'RUB' }, sources: pkg.sources ?? [] };
 }
 
 // Понятные имена инструментов: пользователь должен видеть, как агент пришёл к ответу,

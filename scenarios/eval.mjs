@@ -7,6 +7,8 @@
 //   node scenarios/eval.mjs                 — заглушка вместо модели, без сети и без ключа
 //   node scenarios/eval.mjs --live          — настоящий вызов шлюза bothub (нужен BOTHUB_API_KEY)
 //   node scenarios/eval.mjs --file <путь>   — другой файл сценариев вместо reference-v1.json
+//   node scenarios/eval.mjs --live --only id1,id2 — прогнать только перечисленные сценарии: после правки
+//                                           данных одного сценария или сбоя шлюза не гонять весь набор
 //   node scenarios/eval.mjs --self-test     — проверка логики самого харнесса, без сети
 //
 // Честно про нехватку данных — это не только предупреждение в тексте, а причина, по которой
@@ -20,8 +22,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 import { loadSnapshot } from "../src/snapshot.mjs";
-import { runTurn } from "../src/agent.mjs";
-import { PRICED_COMPONENTS } from "../src/pricing.mjs";
+import { runTurn, ASK_USER_GUARD } from "../src/agent.mjs";
+import { PRICED_COMPONENTS, pricePackage } from "../src/pricing.mjs";
+import { checkPackage } from "./validate.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_FILE = join(here, "reference-v1.json");
@@ -47,25 +50,31 @@ function parseArgs(argv) {
   const live = argv.includes("--live");
   const fileIdx = argv.indexOf("--file");
   const file = fileIdx >= 0 && argv[fileIdx + 1] ? argv[fileIdx + 1] : DEFAULT_FILE;
-  return { live, file };
+  const onlyIdx = argv.indexOf("--only");
+  const only = onlyIdx >= 0 && argv[onlyIdx + 1] ? new Set(argv[onlyIdx + 1].split(",").map((x) => x.trim()).filter(Boolean)) : null;
+  return { live, file, only };
 }
 
 // ---- заглушка вместо модели ----
 //
 // Не подмена интеллекта модели, а способ прогнать пайплайн (агент → снимок → сборка пакета →
 // метрики) без сети и без ключа: заглушка жадно берёт самое дешёвое предложение по каждой части
-// пакета — без проверки, что оно вписывается в условия сценария (расписание, лимиты бюджета,
-// требования к номеру и т.п.). Соответствие условиям сценария — задача scenarios/validate.mjs
+// пакета — с базовой проверкой типа номера и подтверждения близости к пляжу, но без проверки
+// расписания и лимитов бюджета. Полное соответствие условиям сценария — задача scenarios/validate.mjs
 // (проверяет сами данные) и --live прогона (проверяет, что это делает модель); здесь проверяется
 // только форма: приходит ли из инструментов снимка то, из чего вообще можно собрать пакет.
 function makeStubChat(conditions) {
   const c = conditions ?? {};
+  // Ищем по компоненту и городам, без дат и числа ночей: заглушка проверяет форму пайплайна,
+  // а не соответствие условиям (этим заняты validate.mjs и --live прогон). Буквальные даты
+  // отсекали настоящие данные — жильё Ханчжоу заезжает раньше события, а в Красноярске первая
+  // ночь проходит в самолёте (С8), — и полный пакет числился неполным из-за заглушки, не агента.
   const searchArgsByComponent = {
-    transport_out: { component: "transport_out", from: c.from, to: c.to, date: c.depart },
-    transport_back: { component: "transport_back", from: c.to, to: c.from, date: c.return },
-    lodging: { component: "lodging", checkIn: c.depart, nights: c.nights },
-    local_transport: { component: "local_transport" },
-    day_plan: { component: "day_plan" },
+    transport_out: { component: "transport_out", from: c.from, to: c.to },
+    transport_back: { component: "transport_back", from: c.to, to: c.from },
+    lodging: { component: "lodging", to: c.to },
+    local_transport: { component: "local_transport", to: c.to },
+    day_plan: { component: "day_plan", to: c.to },
   };
 
   return async function stubChat({ messages }) {
@@ -95,7 +104,7 @@ function makeStubChat(conditions) {
           offersByComponent.get(o.component).push(o);
         }
       }
-      const offerIds = pickPackageOfferIds(offersByComponent);
+      const offerIds = pickPackageOfferIds(offersByComponent, c);
       return {
         role: "assistant",
         content: null,
@@ -118,17 +127,44 @@ function makeStubChat(conditions) {
 // обратный сегмент билета: у него после сборки в snapshot.mjs цена обычно 0 (входит в сумму
 // сегмента «туда»), сортировка по цене такие предложения не различает, поэтому обратный сегмент
 // ищем по bundledWith от уже выбранного сегмента «туда» — иначе можно взять половину чужой пары.
-function pickPackageOfferIds(offersByComponent) {
+function pickPackageOfferIds(offersByComponent, conditions = {}) {
   const ids = [];
-  const out = offersByComponent.get("transport_out")?.[0];
+  // Условия, которые заглушка обязана соблюдать, иначе её пакет несравним с эталоном: вылет обратно
+  // не раньше разрешённого. Билет туда-обратно берётся только целиком: если его обратный сегмент
+  // не подходит, пропускаем весь билет, а не подставляем чужую половину.
+  // Багаж из условий (С9): билет без багажа при запросе с багажом — не вариант, а нарушение.
+  const bagOk = (o) => !conditions.baggage || o.priceCovers?.baggage === conditions.baggage;
+  const notBefore = Date.parse(conditions.schedule?.departNotBefore ?? "");
+  const backOk = (o) => bagOk(o) && (Number.isNaN(notBefore) || Date.parse(o.departAt) >= notBefore);
+  const allBacks = offersByComponent.get("transport_back") ?? [];
+  const pairFor = (out) => {
+    const own = allBacks.find((o) => o.bundledWith === out.id);
+    if (own) return backOk(own) ? own : undefined;
+    return allBacks.find((o) => o.bundledWith === undefined && backOk(o));
+  };
+  const outs = (offersByComponent.get("transport_out") ?? []).filter(bagOk);
+  const out = outs.find((o) => pairFor(o)) ?? outs[0];
   if (out) ids.push(out.id);
-  const backCandidates = offersByComponent.get("transport_back") ?? [];
-  const back = (out && backCandidates.find((o) => o.bundledWith === out.id)) ?? backCandidates[0];
+  const back = out ? pairFor(out) : undefined;
   if (back) ids.push(back.id);
-  for (const component of ["lodging", "local_transport", "day_plan"]) {
-    const offer = offersByComponent.get(component)?.[0];
-    if (offer) ids.push(offer.id);
-  }
+  // Такси посчитано от конкретного жилья (forLodgingIds): берём жильё, к которому в выдаче есть
+  // подходящий доезд, иначе заглушка складывает отель в Лоо с такси до Адлера.
+  const transports = offersByComponent.get("local_transport") ?? [];
+  const reaches = (t, lodgingId) => !Array.isArray(t.forLodgingIds) || t.forLodgingIds.includes(lodgingId);
+  // Жильё обязано покрыть ночи из conditions.lodgingNights (С8): при прилёте около 5 утра — с предыдущей ночи.
+  const nights = conditions.lodgingNights;
+  const coversNights = (o) => !nights?.from || (o.priceCovers?.checkIn <= nights.from && o.priceCovers?.checkOut > nights.to);
+  const fitsRequest = (o) =>
+    (!conditions.privateRoomRequired || o.privateRoom === true) &&
+    (!conditions.beachNearbyRequired || o.beachNearby === true) &&
+    coversNights(o);
+  const lodgings = (offersByComponent.get("lodging") ?? []).filter(fitsRequest);
+  const lodging = lodgings.find((o) => transports.some((t) => reaches(t, o.id))) ?? lodgings[0];
+  if (lodging) ids.push(lodging.id);
+  const local = transports.find((t) => reaches(t, lodging?.id)) ?? transports[0];
+  if (local) ids.push(local.id);
+  const plan = offersByComponent.get("day_plan")?.[0];
+  if (plan) ids.push(plan.id);
   return ids;
 }
 
@@ -144,8 +180,9 @@ function renderStubReply(priceResult) {
 // функция сама играет за пользователя: берёт первый предложенный вариант ответа и вызывает
 // runTurn заново с накопленной историей — до финального ответа или до потолка попыток.
 async function runScenario(scenario, snapshot, live) {
-  const clarificationLimit = scenario.expected?.maxClarificationRounds ?? 3;
-  const maxAttempts = clarificationLimit + 1; // на 1 больше лимита — проверяем, что агент останавливается, а не зависает
+  // Цель PRD — не больше 3 уточнений, её мерит withinClarificationLimit. Сам диалог на цели не обрываем:
+  // агенту разрешено спрашивать, сколько меняет ответ, до защиты от зацикливания в src/agent.mjs.
+  const maxAttempts = ASK_USER_GUARD + 1;
   let history = [];
   let userText = scenario.input?.message ?? "";
   let turn = null;
@@ -234,6 +271,22 @@ function checkVerifiability(offerIds, offersById) {
   return { total, ok, share: total > 0 ? ok / total : null, bad };
 }
 
+// Причины неполноты — поимённо. По одному слову «неполный» провал живого прогона не разобрать:
+// 2026-09-14 четыре сценария из девяти оказались без плана по дням, и это пришлось вычислять по суммам.
+function incompleteReasons({ finalPrice, stoppedWaitingForUser, lodgingFits, componentsPresent, violations = [] }) {
+  const reasons = [];
+  if (finalPrice === null) reasons.push("агент не вызвал price_package");
+  else if ((finalPrice.problems ?? []).length > 0) reasons.push(`у расчёта пакета есть проблемы (${finalPrice.problems.length})`);
+  if (stoppedWaitingForUser) reasons.push("остановился на уточнении сверх лимита");
+  if (!lodgingFits) reasons.push("жильё не по условиям запроса");
+  const missing = PACKAGE_COMPONENTS.filter((c) => !componentsPresent.has(c));
+  if (finalPrice !== null && missing.length > 0) reasons.push(`нет частей: ${missing.join(", ")}`);
+  if (violations.length > 0) {
+    reasons.push(`нарушены условия запроса: ${violations.slice(0, 2).join("; ")}${violations.length > 2 ? ` и ещё ${violations.length - 2}` : ""}`);
+  }
+  return reasons;
+}
+
 function evaluateRun(scenario, snapshot, run) {
   const { turn, askUserRounds, stoppedWaitingForUser, elapsedMs } = run;
   const priceRuns = toolResults(turn.history, "price_package");
@@ -247,17 +300,20 @@ function evaluateRun(scenario, snapshot, run) {
   // всё равно часть пакета для метрики полноты и для проверяемости (ссылка, время проверки).
   const priceArgs = lastToolCallArgs(turn.history, "price_package");
   const packageOfferIds = Array.isArray(priceArgs?.offerIds) ? priceArgs.offerIds : [];
-  const componentsPresent = new Set(packageOfferIds.map((id) => offersById.get(id)?.component).filter(Boolean));
+  const chosen = packageOfferIds.map((id) => offersById.get(id)).filter(Boolean);
+  const componentsPresent = new Set(chosen.map((o) => o.component));
+  const lodgingChosen = chosen.filter((o) => o.component === "lodging");
+  const lodgingFits = lodgingChosen.every((o) =>
+    (!scenario.conditions?.privateRoomRequired || o.privateRoom === true) &&
+    (!scenario.conditions?.beachNearbyRequired || o.beachNearby === true));
 
-  const fullPackage =
-    finalPrice !== null &&
-    (finalPrice.problems ?? []).length === 0 &&
-    !stoppedWaitingForUser &&
-    componentsPresent.has("transport_out") &&
-    componentsPresent.has("transport_back") &&
-    componentsPresent.has("lodging") &&
-    componentsPresent.has("local_transport") &&
-    componentsPresent.has("day_plan");
+  // Условия запроса — теми же правилами, что и эталон (scenarios/validate.mjs): иначе «дешевле эталона»
+  // засчитывался пакет с нарушением. Отсутствующие части уже названы выше, здесь их не повторяем.
+  const violations = finalPrice !== null && packageOfferIds.length > 0
+    ? checkPackage(scenario, packageOfferIds, finalPrice.totalRub).filter((e) => !e.includes("нет части пакета"))
+    : [];
+  const incomplete = incompleteReasons({ finalPrice, stoppedWaitingForUser, lodgingFits, componentsPresent, violations });
+  const fullPackage = incomplete.length === 0;
 
   const totalRub = finalPrice?.totalRub ?? null;
   const aggregatorTotal = scenario.baselines?.aggregator?.totalRub ?? null;
@@ -272,11 +328,13 @@ function evaluateRun(scenario, snapshot, run) {
     clarificationLimit: scenario.expected?.maxClarificationRounds ?? 3,
     withinClarificationLimit: !stoppedWaitingForUser && askUserRounds <= (scenario.expected?.maxClarificationRounds ?? 3),
     fullPackage,
+    incomplete,
     totalRub,
     aggregatorTotal,
     expertTotal,
     withinAggregatorBudget:
-      totalRub !== null && typeof aggregatorTotal === "number" ? totalRub <= aggregatorTotal : null,
+      // Пакет с нарушением условий с эталоном несравним — «дешевле» за счёт нарушения не выигрыш.
+      totalRub !== null && typeof aggregatorTotal === "number" && violations.length === 0 ? totalRub <= aggregatorTotal : null,
     verifiability: checkVerifiability(packageOfferIds, offersById),
     elapsedMs,
     problems: [...(turn.problems ?? []), ...((finalPrice?.problems ?? []))],
@@ -372,7 +430,7 @@ function printReport({ file, live, allScenarios, approved, drafts, results }) {
         [
           "Раунды уточнений до полного пакета",
           "≤ 3",
-          `макс ${maxRounds} (лимит проекта — 3, MAX_ASK_USER_ROUNDS в src/agent.mjs)`,
+          `макс ${maxRounds} (цель PRD — 3; в агенте только защита от зацикливания — ${ASK_USER_GUARD})`,
           verdict(allWithinLimit),
         ],
         [
@@ -434,8 +492,9 @@ function printReport({ file, live, allScenarios, approved, drafts, results }) {
   );
 
   for (const r of results) {
-    if (r.problems.length > 0 || r.verifiability.bad.length > 0) {
+    if (r.problems.length > 0 || r.verifiability.bad.length > 0 || r.incomplete.length > 0) {
       console.log(`\n${r.id} — проблемы:`);
+      for (const why of r.incomplete) console.log(`  - неполный пакет: ${why}`);
       for (const p of r.problems) console.log(`  - ${p}`);
       for (const b of r.verifiability.bad) console.log(`  - проверяемость: ${b}`);
     }
@@ -443,7 +502,7 @@ function printReport({ file, live, allScenarios, approved, drafts, results }) {
 }
 
 async function main() {
-  const { live, file } = parseArgs(process.argv.slice(2));
+  const { live, file, only } = parseArgs(process.argv.slice(2));
 
   let raw;
   try {
@@ -455,7 +514,14 @@ async function main() {
   }
 
   const allScenarios = Array.isArray(raw.scenarios) ? raw.scenarios : [];
-  const approved = allScenarios.filter((s) => s?.metadata?.status === "approved");
+  const allApproved = allScenarios.filter((s) => s?.metadata?.status === "approved");
+  // Снимок агента всё равно собирается из всех утверждённых сценариев — как в проде; --only сужает
+  // только то, что прогоняется и попадает в отчёт.
+  const approved = only ? allApproved.filter((s) => only.has(s.id)) : allApproved;
+  if (only) {
+    const unknown = [...only].filter((id) => !allApproved.some((s) => s.id === id));
+    console.log(`Прогон только по: ${[...only].join(", ")}${unknown.length ? ` (нет среди утверждённых: ${unknown.join(", ")})` : ""}. Метрики ниже — по этой выборке, а не по набору.\n`);
+  }
   const drafts = allScenarios.filter((s) => s?.metadata?.status !== "approved");
 
   // Тот же снимок, что видит агент в проде: loadSnapshot сплющивает все approved-сценарии в один
@@ -508,6 +574,16 @@ async function selfTest() {
     "обратный билет должен подбираться по bundledWith к выбранному «туда», а не по порядку в списке",
   );
 
+  // 1а) доезд, привязанный к жилью, выбирается вместе с этим жильём, а не с самым дешёвым.
+  assert.deepEqual(
+    pickPackageOfferIds(new Map([
+      ["lodging", [{ id: "far_cheap", component: "lodging" }, { id: "near", component: "lodging" }]],
+      ["local_transport", [{ id: "taxi_near", component: "local_transport", forLodgingIds: ["near"] }]],
+    ])),
+    ["near", "taxi_near"],
+    "дешёвое жильё без своего доезда не складывается с такси, посчитанным для другого отеля",
+  );
+
   // 2) checkVerifiability: ссылка/цена/условия/время проверки — каждое проверяется отдельно,
   // а day_plan без цены не должен требовать цену и условия (PRD не называет их для «места»).
   const offersById = new Map([
@@ -530,6 +606,35 @@ async function selfTest() {
   assert.equal(pluralScenarios(11), "сценариев");
   assert.equal(pluralScenarios(21), "сценарий");
 
+  // 3а) причины неполноты называются поимённо, у полного пакета их нет.
+  const allParts = new Set(PACKAGE_COMPONENTS);
+  const priced = { problems: [] };
+  assert.deepEqual(incompleteReasons({ finalPrice: priced, stoppedWaitingForUser: false, lodgingFits: true, componentsPresent: allParts }), []);
+  assert.deepEqual(
+    incompleteReasons({ finalPrice: priced, stoppedWaitingForUser: false, lodgingFits: true, componentsPresent: new Set(PACKAGE_COMPONENTS.filter((c) => c !== "day_plan")) }),
+    ["нет частей: day_plan"],
+    "пропавший план по дням должен называться прямо, а не угадываться по сумме",
+  );
+  assert.deepEqual(
+    incompleteReasons({ finalPrice: null, stoppedWaitingForUser: false, lodgingFits: true, componentsPresent: new Set() }),
+    ["агент не вызвал price_package"],
+    "без расчёта пакета не перечисляем все пять частей — причина одна",
+  );
+
+  // 3б) пакет агента проверяется условиями сценария: обратный рейс раньше разрешённого — нарушение, а не выигрыш.
+  const skd = JSON.parse(readFileSync(DEFAULT_FILE, "utf8")).scenarios.find((s) => s.id === "msk_samarkand_history");
+  assert.ok(skd, "в reference-v1.json должен быть сценарий msk_samarkand_history — self-test устарел");
+  const early = ["skd_n459_27060_out", "skd_n459_27060_back", "skd_ozod_3n", "skd_bus", "skd_registan"];
+  assert.ok(
+    checkPackage(skd, early, pricePackage(skd, early).totalRub).some((e) => e.includes("вылет обратно раньше")),
+    "обратный рейс в 02:50 при условии «после 10:00» должен ловиться",
+  );
+  assert.deepEqual(
+    checkPackage(skd, skd.baselines.aggregator.offerIds, skd.baselines.aggregator.totalRub),
+    [],
+    "эталон сценария проходит проверку пакета без замечаний",
+  );
+
   // 4) регрессия на реальном approved-сценарии: заглушка должна собрать ПОЛНЫЙ пакет, включая
   // бесценовой day_plan (встречи командировки) — то есть komponenty берутся из аргументов вызова
   // price_package, а не из его breakdown/reference. Сумма должна совпасть с эталоном «эксперт»:
@@ -546,7 +651,7 @@ async function selfTest() {
   assert.equal(result.verifiability.ok, result.verifiability.total, "все офферы полного пакета обязаны быть проверяемыми на 100%");
   assert.equal(result.askUserRounds, 0, "заглушка никогда не спрашивает пользователя");
 
-  console.log("self-test: ok — 4 проверки харнесса пройдены (bundledWith, проверяемость, склонение, регресс на реальном снимке)");
+  console.log("self-test: ok — 6 проверок харнесса пройдены (bundledWith, проверяемость, склонение, причины неполноты, условия пакета, регресс на реальном снимке)");
 }
 
 if (process.argv.includes("--self-test")) {

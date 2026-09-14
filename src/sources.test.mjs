@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { routeCost, departureBoard, nearbyDates } from "./sources.mjs";
+import { routeCost, departureBoard, nearbyDates, placesForGoal } from "./sources.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const reference = JSON.parse(
@@ -381,3 +381,67 @@ await test("nearbyDates: маршрут/компонент не совпали �
   assert.match(r.note, /lodging/);
 });
 
+
+// ---- placesForGoal ----
+// Места под цель поездки (OpenStreetMap). Сеть подменяется: проверяем разбор ответа и то,
+// что битый вход отсекается до запроса. Форма ответа Overpass взята из живого прогона
+// 2026-09-14 по пляжам Сочи и скальным секторам «Красноярских Столбов».
+
+await test("placesForGoal: битые аргументы не доходят до сети", async () => {
+  poisonFetch();
+  const noCenter = await placesForGoal({ goal: "beach" });
+  assert.match(noCenter.problem, /center/);
+  assert.ok(noCenter.say);
+  const badGoal = await placesForGoal({ center: [39.91, 43.42], goal: "shopping" });
+  assert.match(badGoal.problem, /goal/);
+  const badRadius = await placesForGoal({ center: [39.91, 43.42], goal: "beach", radiusM: 500_000 });
+  assert.match(badRadius.problem, /radiusM/);
+});
+
+await test("placesForGoal: разбирает ответ, считает расстояния и сортирует по близости", async () => {
+  const calls = stubFetch(() =>
+    okJson(200, {
+      elements: [
+        { type: "way", id: 516496789, center: { lat: 43.4430, lon: 39.9200 }, tags: { name: "Sochifornia", natural: "beach" } },
+        { type: "way", id: 53087011, center: { lat: 43.4300, lon: 39.9150 }, tags: { name: "Охотник", natural: "beach" } },
+        { type: "node", id: 999, lat: 43.4290, lon: 39.9140, tags: { natural: "beach" } }, // без названия — в план не годится
+      ],
+    }),
+  );
+  const r = await placesForGoal({ center: [39.91388, 43.42733], goal: "beach", radiusM: 2000 });
+  assert.equal(r.problem, undefined);
+  assert.equal(r.places.length, 2, "объект без названия в результат не попадает");
+  assert.equal(r.places[0].name, "Охотник", "ближайшее место идёт первым");
+  assert.ok(r.places[0].distanceM < r.places[1].distanceM);
+  assert.equal(r.places[0].sourceUrl, "https://www.openstreetmap.org/way/53087011");
+  assert.equal(r.note, null);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].opts.method, "POST");
+  assert.match(calls[0].opts.body, /around%3A2000%2C43\.42733%2C39\.91388/);
+  // Кириллица в User-Agent роняет fetch ещё до сети — заголовок обязан быть латиницей (2026-09-14)
+  assert.ok(/^[\x20-\x7E]+$/.test(calls[0].opts.headers["User-Agent"]));
+});
+
+await test("placesForGoal: пусто — это не ошибка, а факт с подсказкой", async () => {
+  stubFetch(() => okJson(200, { elements: [] }));
+  const r = await placesForGoal({ center: [92.85, 55.92], goal: "climbing", radiusM: 1000 });
+  assert.equal(r.problem, undefined);
+  assert.deepEqual(r.places, []);
+  assert.match(r.note, /нет подписанных мест/);
+});
+
+await test("placesForGoal: сеть и битый ответ возвращаются как данные, а не исключение", async () => {
+  stubFetch(() => okJson(504, {}));
+  const http = await placesForGoal({ center: [49.10, 55.79], goal: "history" });
+  assert.match(http.problem, /504/);
+  assert.ok(http.say);
+
+  stubFetch(() => brokenJson(200));
+  const broken = await placesForGoal({ center: [49.10, 55.79], goal: "history" });
+  assert.match(broken.problem, /не JSON/);
+
+  globalThis.fetch = async () => { throw new Error("сеть недоступна"); };
+  const offline = await placesForGoal({ center: [49.10, 55.79], goal: "history" });
+  assert.match(offline.problem, /сеть недоступна/);
+  assert.ok(offline.say);
+});

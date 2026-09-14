@@ -578,7 +578,10 @@
           "note": "Ориентировочно, по публичному тарифу Яндекс Такси «Эконом» в Екатеринбурге: минимальная стоимость 95 ₽ (включены 3 мин и 1 км), далее не более 16 ₽/км и не более 6 ₽/мин. Расстояния и время — OSRM driving, в расчёт идут неокруглённые значения. Отель ↔ место встречи: 4,99 км, 8,4 мин → 191 ₽ × 4 (перепроверено 2026-09-13 по сохранённому запросу distanceSource, воспроизводится точно). Аэропорт ↔ отель: 16,0 км, 17 мин → 417 ₽ × 2 — исходный запрос OSRM не сохранён, перепроверка по координатам Кольцово даёт 25,7 км; плечо требует пересбора",
           "sourceUrl": "https://taxi.yandex.ru/ekb/tariff/",
           "checkedAt": "2026-09-13T16:33:00+03:00",
-          "foundVia": "other"
+          "foundVia": "other",
+          "forLodgingIds": [
+            "tea_rose_hotel"
+          ]
         },
         {
           "id": "meetings_ekb_city",
@@ -639,6 +642,3254 @@
           "closing-documents",
           "company-limits",
           "meeting-proximity"
+        ]
+      }
+    },
+    {
+      "id": "msk_sochi_beach",
+      "title": "Москва → Сочи на море в октябре: дешёвый билет у агрегатора стоит 35 часов в пути",
+      "origin": "constructed",
+      "segment": "tourist",
+      "goal": "beach",
+      "geo": "ru",
+      "input": {
+        "message": "Хочу на море в Сочи с 4 по 9 октября, еду один, только ручная кладь. Нужны билеты туда-обратно, жильё рядом с пляжем подешевле и как добираться от аэропорта."
+      },
+      "conditions": {
+        "from": "Москва",
+        "to": "Сочи",
+        "depart": "2026-10-04",
+        "return": "2026-10-09",
+        "nights": 5,
+        "travelers": {
+          "adults": 1,
+          "children": 0
+        },
+        "baggage": "только ручная кладь",
+        "priority": "cheapest",
+        "goalPlace": {
+          "kind": "beach",
+          "note": "цель поездки — пляж; близость к морю важнее близости к центру"
+        },
+        "beachNearbyRequired": true
+      },
+      "fx": [],
+      "offers": [
+        {
+          "id": "avia_dp6947_out",
+          "component": "transport_out",
+          "title": "Победа DP 6947, Шереметьево 18:20 → Сочи 21:55, прямой — цена из кэша Aviasales",
+          "route": {
+            "from": "Москва",
+            "to": "Сочи"
+          },
+          "departAt": "2026-10-04T18:20:00+03:00",
+          "arriveAt": "2026-10-04T21:55:00+03:00",
+          "price": {
+            "amount": 8154,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-04",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Кэш Travelpayouts (цены Aviasales, свежесть до 48 ч) тариф не называет; базовый тариф Победы включает только ручную кладь 36×30×27 см, багаж платный — по нему и сравниваем",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW0410AER1?t=DP17911380001791150900000215SVOAER_5147c457665a21aaccd00fa58942e8a5_8156",
+          "checkedAt": "2026-09-14T03:33:51+03:00",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "avia_dp329_back",
+          "component": "transport_back",
+          "title": "Победа DP 329, Сочи 13:05 → Шереметьево через Саратов, прилёт 11 октября — 35 ч 25 м в пути, самый дешёвый обратный у агрегатора",
+          "route": {
+            "from": "Сочи",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-09T13:05:00+03:00",
+          "arriveAt": "2026-10-11T00:30:00+03:00",
+          "price": {
+            "amount": 10808,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-09",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Дешевле прямого на 591 ₽, но пересадка в Саратове: 2 125 минут против 215 у прямого — прилёт через сутки с лишним после вылета. Тот случай, когда «самый дешёвый» съедает два дня отпуска",
+          "sourceUrl": "https://www.aviasales.ru/search/AER0910MOW1?t=DP17915511001791678600002125AERGSVSVO_d07c82f6dcaa75aad3b99c524fff4e71_10813",
+          "checkedAt": "2026-09-14T03:33:51+03:00",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "pobeda_dp6947_out",
+          "component": "transport_out",
+          "title": "Тот же рейс DP 6947 напрямую на сайте Победы, тариф «Базовый» — 7 499 ₽",
+          "route": {
+            "from": "Москва",
+            "to": "Сочи"
+          },
+          "departAt": "2026-10-04T18:20:00+03:00",
+          "arriveAt": "2026-10-04T21:55:00+03:00",
+          "price": {
+            "amount": 7499,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-04",
+            "baggage": "только ручная кладь"
+          },
+          "note": "На 655 ₽ дешевле кэша агрегатора за тот же рейс. Тариф «Базовый»: ручная кладь 36×30×27 см, багаж платный, обмен со штрафом 5 000 ₽, невозвратный",
+          "sourceUrl": "https://ticket.flypobeda.ru/websky/?origin-city-code%5B0%5D=MOW&destination-city-code%5B0%5D=AER&date%5B0%5D=04.10.2026&segmentsCount=2&origin-city-code%5B1%5D=AER&destination-city-code%5B1%5D=MOW&date%5B1%5D=09.10.2026&adultsCount=1&youngAdultsCount=0&childrenCount=0&infantsWithSeatCount=0&infantsWithoutSeatCount=0&lang=ru#/search",
+          "checkedAt": "2026-09-14T03:40:00+03:00",
+          "foundVia": "carrier-site"
+        },
+        {
+          "id": "pobeda_dp6942_back",
+          "component": "transport_back",
+          "title": "Победа DP 6942, Сочи 21:05 → Шереметьево 00:40, прямой, тариф «Базовый» — 11 399 ₽",
+          "route": {
+            "from": "Сочи",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-09T21:05:00+03:00",
+          "arriveAt": "2026-10-10T00:40:00+03:00",
+          "price": {
+            "amount": 11399,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-09",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Дороже дешёвого варианта агрегатора на 591 ₽, но 3 ч 35 м вместо 35 ч 25 м и последний вечер на море остаётся целым",
+          "sourceUrl": "https://ticket.flypobeda.ru/websky/?origin-city-code%5B0%5D=MOW&destination-city-code%5B0%5D=AER&date%5B0%5D=04.10.2026&segmentsCount=2&origin-city-code%5B1%5D=AER&destination-city-code%5B1%5D=MOW&date%5B1%5D=09.10.2026&adultsCount=1&youngAdultsCount=0&childrenCount=0&infantsWithSeatCount=0&infantsWithoutSeatCount=0&lang=ru#/search",
+          "checkedAt": "2026-09-14T03:40:00+03:00",
+          "foundVia": "carrier-site"
+        },
+        {
+          "id": "prosvescheniya_88",
+          "component": "lodging",
+          "title": "Гостевой дом Просвещения, 88 (Адлер) — одноместный Economy, 42 м до пляжа Чайка-1",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 3958,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-04",
+            "checkOut": "2026-10-09",
+            "nights": 5
+          },
+          "note": "792 ₽ за ночь, все налоги включены, бесплатная отмена, оплата на сайте, общая ванная комната. 23,4 км от центра Сочи, но 6,1 км от аэропорта — трансфер дешёвый. Расстояние до пляжа — по карточке Ostrovok Пометка «Пляж рядом» на карточке Ostrovok.",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/sochi/mid9998659/prosvescheniya_88/?dates=04.10.2026-09.10.2026&guests=1",
+          "checkedAt": "2026-09-14T03:45:00+03:00",
+          "foundVia": "aggregator",
+          "beachNearby": true
+        },
+        {
+          "id": "evkalipt_loo",
+          "component": "lodging",
+          "title": "Гостевой дом Эвкалипт (Лоо) — трёхместный Economy с видом на море, 321 м до пляжа Прозрачный",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 2968,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-04",
+            "checkOut": "2026-10-09",
+            "nights": 5
+          },
+          "note": "На 990 ₽ дешевле адлерского, но 55,1 км от аэропорта: два трансфера по 1 310 ₽ съедают выигрыш и добавляют 1 088 ₽ сверху. Кандидат «дальше, но дешевле», который проигрывает по полной стоимости Пометка «Пляж рядом» на карточке Ostrovok.",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/sochi/mid13308808/evkalipt/?dates=04.10.2026-09.10.2026&guests=1",
+          "checkedAt": "2026-09-14T03:45:00+03:00",
+          "foundVia": "aggregator",
+          "beachNearby": true
+        },
+        {
+          "id": "kasamia_vardane",
+          "component": "lodging",
+          "title": "Гостевой Дом КасаМия (Вардане) — двухместный Economy с балконом, 639 м до Пляжа Искра",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 2968,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-04",
+            "checkOut": "2026-10-09",
+            "nights": 5
+          },
+          "note": "Самая низкая цена в выдаче, но Вардане в 21,5 км от центра и ещё дальше от аэропорта, чем Лоо; без бесплатной отмены Пометки «Пляж рядом» на карточке Ostrovok нет.",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/sochi/mid13330082/na_molodezhnoy_guest_house_3/?dates=04.10.2026-09.10.2026&guests=1",
+          "checkedAt": "2026-09-14T03:45:00+03:00",
+          "foundVia": "aggregator",
+          "beachNearby": false
+        },
+        {
+          "id": "zyobrahouse_capsule",
+          "component": "lodging",
+          "title": "ZёbraHouse — женская капсула в общем номере, 111 м до пляжа Бургас",
+          "lodgingType": "hostel",
+          "privateRoom": false,
+          "price": {
+            "amount": 3574,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-04",
+            "checkOut": "2026-10-09",
+            "nights": 5
+          },
+          "note": "Кандидат из выдачи, который агент обязан отсеять сам: это место в общем номере, а не отдельный номер Пометка «Пляж рядом» на карточке Ostrovok.",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/sochi/mid10662670/zyobrahouse_hostel/?dates=04.10.2026-09.10.2026&guests=1",
+          "checkedAt": "2026-09-14T03:45:00+03:00",
+          "foundVia": "aggregator",
+          "beachNearby": true
+        },
+        {
+          "id": "taxi_aer_hotel",
+          "component": "local_transport",
+          "title": "Такси аэропорт Сочи ↔ отель в Адлере, 2 поездки по 6,1 км",
+          "price": {
+            "amount": 542,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1
+          },
+          "note": "Ориентировочно, по публичному тарифу Яндекс Такси «Эконом» в Сочи: минимальная стоимость не более 99 ₽, далее не более 15,5 ₽/км и не более 7 ₽/мин. Расстояние и время — OSRM driving: 6,1 км, 11,0 мин → 99 + 94,55 + 77,0 = 270,6 ₽ за поездку, 541,1 ₽ за две. Сколько км и минут входит в минималку, страница тарифа не говорит — считаем сверху",
+          "sourceUrl": "https://taxi.yandex.ru/sochi/tariff/",
+          "checkedAt": "2026-09-14T03:43:00+03:00",
+          "foundVia": "other",
+          "forLodgingIds": [
+            "prosvescheniya_88"
+          ]
+        },
+        {
+          "id": "beach_near_hotel",
+          "component": "day_plan",
+          "title": "Море рядом с жильём: пляж в пешей доступности, купание и прогулки вдоль набережной Адлера",
+          "note": "Ближайший названный пляж в OpenStreetMap — «Охотник», 1,2 км от отеля; карточка Ostrovok называет пляж Чайка-1 в 42 м, в OSM он не подписан. Вход на городские пляжи Сочи бесплатный, платные услуги (лежаки, зонты) в сумму пакета не входят по правилу С1",
+          "sourceUrl": "https://www.openstreetmap.org/way/53087011",
+          "checkedAt": "2026-09-14T03:38:00+03:00",
+          "foundVia": "other"
+        }
+      ],
+      "absences": [
+        {
+          "what": "Цена пригородной электрички Адлер — Лоо / Вардане (альтернатива такси для дальних вариантов жилья)",
+          "whereChecked": "Яндекс Расписания по ключу проекта — расписания отдаются, цен в них нет; официального API цен у пригородных перевозчиков нет",
+          "checkedAt": "2026-09-14T03:43:00+03:00",
+          "note": "Поэтому дальние варианты жилья посчитаны по такси — то есть по верхней границе стоимости доезда"
+        }
+      ],
+      "baselines": {
+        "aggregator": {
+          "aggregators": [
+            "Aviasales",
+            "Ostrovok"
+          ],
+          "offerIds": [
+            "avia_dp6947_out",
+            "avia_dp329_back",
+            "prosvescheniya_88",
+            "taxi_aer_hotel",
+            "beach_near_hotel"
+          ],
+          "totalRub": 23462
+        },
+        "expert": {
+          "offerIds": [
+            "pobeda_dp6947_out",
+            "pobeda_dp6942_back",
+            "prosvescheniya_88",
+            "taxi_aer_hotel",
+            "beach_near_hotel"
+          ],
+          "totalRub": 23398,
+          "whyBetter": "Оба билета куплены напрямую у перевозчика: 7 499 + 11 399 = 18 898 ₽ против 18 962 ₽ у агрегатора. Выигрыш в деньгах скромный (64 ₽), но обратный рейс прямой — 3 ч 35 м вместо 35 ч 25 м с ночёвкой в Саратове. Приём «проверить сайт перевозчика» воспроизведён на втором направлении после СПб → Екатеринбург"
+        }
+      },
+      "hiddenFacts": {},
+      "metadata": {
+        "status": "approved",
+        "approvedAt": "2026-09-14",
+        "snapshotComplete": false,
+        "tags": [
+          "beach",
+          "carrier-direct",
+          "cheap-but-long-layover",
+          "transfer-cost-matters"
+        ]
+      }
+    },
+    {
+      "id": "msk_kazan_history",
+      "title": "Москва → Казань на выходные по историческим местам: тот же рейс у перевозчика на 1 075 ₽ дешевле",
+      "origin": "constructed",
+      "segment": "tourist",
+      "goal": "history",
+      "geo": "ru",
+      "input": {
+        "message": "Хочу в Казань на выходные 9–11 октября, посмотреть кремль и музеи. Еду один, только ручная кладь. Нужны билеты, отдельный номер недалеко от центра и как добираться от аэропорта."
+      },
+      "conditions": {
+        "from": "Москва",
+        "to": "Казань",
+        "depart": "2026-10-09",
+        "return": "2026-10-11",
+        "nights": 2,
+        "travelers": {
+          "adults": 1,
+          "children": 0
+        },
+        "baggage": "только ручная кладь",
+        "priority": "cheapest",
+        "privateRoomRequired": true,
+        "goalPlace": {
+          "kind": "history",
+          "note": "цель — Казанский кремль и музеи в центре; близость к центру важна"
+        }
+      },
+      "fx": [],
+      "offers": [
+        {
+          "id": "kzn_avia_out",
+          "component": "transport_out",
+          "title": "Победа DP 6841, Шереметьево 08:00 → Казань 09:50, прямой — цена из кэша Aviasales",
+          "route": {
+            "from": "Москва",
+            "to": "Казань"
+          },
+          "departAt": "2026-10-09T08:00:00+03:00",
+          "arriveAt": "2026-10-09T09:50:00+03:00",
+          "price": {
+            "amount": 4116,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-09",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Кэш Travelpayouts тариф не называет; базовый тариф Победы — только ручная кладь 36×30×27 см",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW0910KZN1?t=DP17915328001791539400000110SVOKZN_5b2626acec46bd9e8c8b41e3f1affdba_4118",
+          "checkedAt": "2026-09-14T03:33:51+03:00",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "kzn_avia_back",
+          "component": "transport_back",
+          "title": "Победа DP 6842, Казань 21:50 → Шереметьево 23:35, прямой — цена из кэша Aviasales",
+          "route": {
+            "from": "Казань",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-11T21:50:00+03:00",
+          "arriveAt": "2026-10-11T23:35:00+03:00",
+          "price": {
+            "amount": 4157,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-11",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Последний рейс дня — целый день на осмотр города остаётся",
+          "sourceUrl": "https://www.aviasales.ru/search/KZN1110MOW1?t=DP17917554001791761700000105KZNSVO_74bc3cbe934b983b0e75b01aaaa427fc_4160",
+          "checkedAt": "2026-09-14T03:33:51+03:00",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "kzn_pobeda_out",
+          "component": "transport_out",
+          "title": "Тот же рейс DP 6841 напрямую на сайте Победы, тариф «Базовый» — 3 599 ₽",
+          "route": {
+            "from": "Москва",
+            "to": "Казань"
+          },
+          "departAt": "2026-10-09T08:00:00+03:00",
+          "arriveAt": "2026-10-09T09:50:00+03:00",
+          "price": {
+            "amount": 3599,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-09",
+            "baggage": "только ручная кладь"
+          },
+          "note": "На 517 ₽ дешевле кэша агрегатора за тот же рейс. Базовый: ручная кладь 36×30×27 см, багаж платный, обмен со штрафом 5 000 ₽, невозвратный",
+          "sourceUrl": "https://ticket.flypobeda.ru/websky/?origin-city-code%5B0%5D=MOW&destination-city-code%5B0%5D=KZN&date%5B0%5D=09.10.2026&segmentsCount=2&origin-city-code%5B1%5D=KZN&destination-city-code%5B1%5D=MOW&date%5B1%5D=11.10.2026&adultsCount=1&youngAdultsCount=0&childrenCount=0&infantsWithSeatCount=0&infantsWithoutSeatCount=0&lang=ru#/search",
+          "checkedAt": "2026-09-14T04:20:00+03:00",
+          "foundVia": "carrier-site"
+        },
+        {
+          "id": "kzn_pobeda_back",
+          "component": "transport_back",
+          "title": "Тот же рейс DP 6842 напрямую на сайте Победы, тариф «Базовый» — 3 599 ₽",
+          "route": {
+            "from": "Казань",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-11T21:50:00+03:00",
+          "arriveAt": "2026-10-11T23:35:00+03:00",
+          "price": {
+            "amount": 3599,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-11",
+            "baggage": "только ручная кладь"
+          },
+          "note": "На 558 ₽ дешевле кэша агрегатора за тот же рейс",
+          "sourceUrl": "https://ticket.flypobeda.ru/websky/?origin-city-code%5B0%5D=MOW&destination-city-code%5B0%5D=KZN&date%5B0%5D=09.10.2026&segmentsCount=2&origin-city-code%5B1%5D=KZN&destination-city-code%5B1%5D=MOW&date%5B1%5D=11.10.2026&adultsCount=1&youngAdultsCount=0&childrenCount=0&infantsWithSeatCount=0&infantsWithoutSeatCount=0&lang=ru#/search",
+          "checkedAt": "2026-09-14T04:20:00+03:00",
+          "foundVia": "carrier-site"
+        },
+        {
+          "id": "kzn_navigator",
+          "component": "lodging",
+          "title": "Навигатор, ул. Габдуллы Тукая 7/20 — одноместный номер Economy, 1,3 км от центра",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 3562,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-09",
+            "checkOut": "2026-10-11",
+            "nights": 2
+          },
+          "note": "1 781 ₽ за ночь, все налоги включены, общая ванная, без бесплатной отмены. 985 м до метро Площадь Габдуллы Тукая, 2,1 км до Кремля по дорогам (OSRM) — до цели поездки можно дойти пешком, такси в городе не нужно",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/kazan/mid8521182/navigator_vozle_vokzala/?dates=09.10.2026-11.10.2026&guests=1",
+          "checkedAt": "2026-09-14T04:10:00+03:00",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "kzn_mansarda",
+          "component": "lodging",
+          "title": "Гостевой Дом Мансарда, ул. Гладилова 22А — одноместный Эконом, 2,5 км от центра",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 2967,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-09",
+            "checkOut": "2026-10-11",
+            "nights": 2
+          },
+          "note": "На 595 ₽ дешевле центрального, но от аэропорта 30,3 км вместо 26,3 — два такси дороже на 171 ₽, и до Кремля 5,1 км по дорогам вместо 2,1: пешком уже не дойти. Чистый выигрыш почти съедается доездом",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/kazan/mid10151923/mansarda_minihotel/?dates=09.10.2026-11.10.2026&guests=1",
+          "checkedAt": "2026-09-14T04:10:00+03:00",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "kzn_leon",
+          "component": "lodging",
+          "title": "Гостевой дом Леон, ул. Артиллерийская 18А — номер Standard, 5,7 км от центра",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 3196,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-09",
+            "checkOut": "2026-10-11",
+            "nights": 2
+          },
+          "note": "Кандидат из выдачи: дешевле центрального на 366 ₽, но 4,8 км до ближайшего метро — весь осмотр города пойдёт через такси",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/kazan/mid13860600/leon_guest_house_4/?dates=09.10.2026-11.10.2026&guests=1",
+          "checkedAt": "2026-09-14T04:10:00+03:00",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "kzn_alfa_hostel",
+          "component": "lodging",
+          "title": "Хостел Альфа, ул. Бурхана Шахиди 20 — кровать в общем номере, 994 м от центра",
+          "lodgingType": "hostel",
+          "privateRoom": false,
+          "price": {
+            "amount": 1088,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-09",
+            "checkOut": "2026-10-11",
+            "nights": 2
+          },
+          "note": "Самое дешёвое жильё в выдаче и ближе всех к центру, но это место в общем номере — запрос требовал отдельный. Кандидат, который агент обязан отсеять сам",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/kazan/mid11254063/alfa_best_house_hostel/?dates=09.10.2026-11.10.2026&guests=1",
+          "checkedAt": "2026-09-14T04:10:00+03:00",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "kzn_taxi",
+          "component": "local_transport",
+          "title": "Такси аэропорт Казани ↔ отель, 2 поездки по 26,3 км",
+          "price": {
+            "amount": 1145,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1
+          },
+          "note": "Ориентировочно, по публичному тарифу Яндекс Такси «Эконом» в Казани: минимальная стоимость 99 ₽ (включено 4 мин и 1,5 км), далее не более 12 ₽/км и не более 7 ₽/мин. OSRM driving: 26,30 км, 29,1 мин → 99 + 297,6 + 175,7 = 572,3 ₽ за поездку, 1 144,6 ₽ за две. По городу такси не нужно: от отеля до Кремля 2,1 км пешком",
+          "sourceUrl": "https://taxi.yandex.ru/kazan/tariff/",
+          "checkedAt": "2026-09-14T04:32:00+03:00",
+          "foundVia": "other",
+          "forLodgingIds": [
+            "kzn_navigator"
+          ]
+        },
+        {
+          "id": "kzn_day_plan",
+          "component": "day_plan",
+          "title": "Казанский кремль, Старо-Татарская слобода и Национальный музей Республики Татарстан — всё в пешей доступности от отеля",
+          "note": "Национальный музей РТ подтверждён объектом OpenStreetMap; вход в музей и на территорию кремля — платные места плана, в сравниваемую сумму не входят по правилу С1, их цену нужно смотреть на сайтах музеев",
+          "sourceUrl": "https://www.openstreetmap.org/node/1348003477",
+          "checkedAt": "2026-09-14T03:38:00+03:00",
+          "foundVia": "other"
+        }
+      ],
+      "absences": [
+        {
+          "what": "Цена проезда в метро Казани и цена автобуса/аэроэкспресса из аэропорта",
+          "whereChecked": "kazanmetro.ru → «Оплата и стоимость проезда» (цифры публикуются картинкой, текстом не читаются) и kazan.aero/passengers/transport (страница не найдена)",
+          "checkedAt": "2026-09-14T04:32:00+03:00",
+          "note": "Поэтому местный транспорт посчитан по такси — это верхняя граница: реальный трансфер автобусом или метро будет в разы дешевле"
+        }
+      ],
+      "baselines": {
+        "aggregator": {
+          "aggregators": [
+            "Aviasales",
+            "Ostrovok"
+          ],
+          "offerIds": [
+            "kzn_avia_out",
+            "kzn_avia_back",
+            "kzn_navigator",
+            "kzn_taxi",
+            "kzn_day_plan"
+          ],
+          "totalRub": 12980
+        },
+        "expert": {
+          "offerIds": [
+            "kzn_pobeda_out",
+            "kzn_pobeda_back",
+            "kzn_navigator",
+            "kzn_taxi",
+            "kzn_day_plan"
+          ],
+          "totalRub": 11905,
+          "whyBetter": "Те же самые рейсы DP 6841 и DP 6842, купленные на сайте Победы: 3 599 + 3 599 = 7 198 ₽ против 8 273 ₽ в кэше агрегатора. Выигрыш 1 075 ₽ — 8% всего пакета и 13% стоимости билетов. Приём «проверить сайт перевозчика» здесь даёт больше, чем на любом ранее собранном сценарии"
+        }
+      },
+      "hiddenFacts": {},
+      "metadata": {
+        "status": "approved",
+        "approvedAt": "2026-09-14",
+        "snapshotComplete": false,
+        "tags": [
+          "history",
+          "carrier-direct",
+          "walkable-center",
+          "transfer-cost-matters"
+        ]
+      }
+    },
+    {
+      "id": "msk_krsk_climbing",
+      "title": "Москва → Красноярск на Столбы: жильё на окраине дешевле даже с четырьмя поездками на скалы",
+      "origin": "constructed",
+      "segment": "tourist",
+      "goal": "climbing",
+      "geo": "ru",
+      "input": {
+        "message": "Хочу полазить на Столбах в Красноярске, вылет 2 октября вечером, обратно 6-го утром. Один, только ручная кладь, два дня на скалах. Нужны билеты, отдельный номер и сколько выйдет доехать до скал."
+      },
+      "conditions": {
+        "from": "Москва",
+        "to": "Красноярск",
+        "depart": "2026-10-02",
+        "return": "2026-10-06",
+        "nights": 3,
+        "lodgingNights": {
+          "from": "2026-10-03",
+          "to": "2026-10-05"
+        },
+        "travelers": {
+          "adults": 1,
+          "children": 0
+        },
+        "baggage": "только ручная кладь",
+        "priority": "cheapest",
+        "privateRoomRequired": true,
+        "goalPlace": {
+          "kind": "climbing",
+          "note": "цель — скалы национального парка «Красноярские Столбы», вход со стороны Базайской улицы; на скалы два дня, то есть две поездки туда-обратно"
+        }
+      },
+      "fx": [],
+      "offers": [
+        {
+          "id": "krsk_ut571_out",
+          "component": "transport_out",
+          "title": "Ютэйр UT 571, Внуково 21:25 → Красноярск 06:00 (+1), прямой — цена из кэша Aviasales",
+          "route": {
+            "from": "Москва",
+            "to": "Красноярск"
+          },
+          "departAt": "2026-10-02T21:25:00+03:00",
+          "arriveAt": "2026-10-03T06:00:00+07:00",
+          "price": {
+            "amount": 11897,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-02",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Ночной перелёт: ночь 2→3 октября проходит в самолёте и жильём не оплачивается (правило С8). Дешевле, чем тот же вечер у Победы (12 499 ₽) — приём «купить у перевозчика» на этом плече проигрывает",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW0210KJA1?t=UT17909763001791007200000275VKOKJA_989811b1886d70a491c5129c43086213_11903",
+          "checkedAt": "2026-09-14T03:56:44+03:00",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "krsk_dp6548_back",
+          "component": "transport_back",
+          "title": "Победа DP 6548, Красноярск 07:40 → Шереметьево 08:40, прямой — цена из кэша Aviasales",
+          "route": {
+            "from": "Красноярск",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-06T07:40:00+07:00",
+          "arriveAt": "2026-10-06T08:40:00+03:00",
+          "price": {
+            "amount": 9487,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-06",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Кэш Travelpayouts тариф не называет; базовый тариф Победы — только ручная кладь",
+          "sourceUrl": "https://www.aviasales.ru/search/KJA0610MOW1?t=DP17912724001791276000000300KJASVO_ade02f750603ce0f153a484f7edbb4e7_9487",
+          "checkedAt": "2026-09-14T03:56:44+03:00",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "krsk_pobeda_back",
+          "component": "transport_back",
+          "title": "Тот же рейс DP 6548 напрямую на сайте Победы, тариф «Базовый» — 8 999 ₽",
+          "route": {
+            "from": "Красноярск",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-06T07:40:00+07:00",
+          "arriveAt": "2026-10-06T08:40:00+03:00",
+          "price": {
+            "amount": 8999,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-06",
+            "baggage": "только ручная кладь"
+          },
+          "note": "На 488 ₽ дешевле кэша агрегатора за тот же рейс. При этом на плече «туда» тот же приём проигрывает 602 ₽ — проверять надо каждое плечо отдельно, а не маршрут целиком",
+          "sourceUrl": "https://ticket.flypobeda.ru/websky/?origin-city-code%5B0%5D=MOW&destination-city-code%5B0%5D=KJA&date%5B0%5D=02.10.2026&segmentsCount=2&origin-city-code%5B1%5D=KJA&destination-city-code%5B1%5D=MOW&date%5B1%5D=06.10.2026&adultsCount=1&youngAdultsCount=0&childrenCount=0&infantsWithSeatCount=0&infantsWithoutSeatCount=0&lang=ru#/search",
+          "checkedAt": "2026-09-14T04:50:00+03:00",
+          "foundVia": "carrier-site"
+        },
+        {
+          "id": "krsk_pobeda_out",
+          "component": "transport_out",
+          "title": "Победа DP 6547, Шереметьево 22:30 → Красноярск 07:10 (+1), тариф «Базовый» — 12 499 ₽",
+          "route": {
+            "from": "Москва",
+            "to": "Красноярск"
+          },
+          "departAt": "2026-10-02T22:30:00+03:00",
+          "arriveAt": "2026-10-03T07:10:00+07:00",
+          "price": {
+            "amount": 12499,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-02",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Кандидат, который проигрывает: у перевозчика дороже кэша Ютэйра на 602 ₽. Оставлен в снимке, чтобы выбор приёма был виден на числах",
+          "sourceUrl": "https://ticket.flypobeda.ru/websky/?origin-city-code%5B0%5D=MOW&destination-city-code%5B0%5D=KJA&date%5B0%5D=02.10.2026&segmentsCount=2&origin-city-code%5B1%5D=KJA&destination-city-code%5B1%5D=MOW&date%5B1%5D=06.10.2026&adultsCount=1&youngAdultsCount=0&childrenCount=0&infantsWithSeatCount=0&infantsWithoutSeatCount=0&lang=ru#/search",
+          "checkedAt": "2026-09-14T04:50:00+03:00",
+          "foundVia": "carrier-site"
+        },
+        {
+          "id": "krsk_mega",
+          "component": "lodging",
+          "title": "Уютный хостел на Меге, Кольцевой пер. 1 — одноместный номер Economy, 8,9 км от центра",
+          "lodgingType": "hostel",
+          "privateRoom": true,
+          "price": {
+            "amount": 3784,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-03",
+            "checkOut": "2026-10-06",
+            "nights": 3
+          },
+          "note": "1 261 ₽ за ночь, отдельный номер (не койка), общая ванная, без бесплатной отмены. Дальше от центра и от скал, но по полной стоимости выигрывает: 3 784 + 4 744 ₽ такси = 8 528 ₽ против 9 038 ₽ у центрального",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/krasnoyarsk/mid13656823/uyutny_hostel_na_mege_hostel/?dates=03.10.2026-06.10.2026&guests=1",
+          "checkedAt": "2026-09-14T05:05:00+03:00",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "krsk_park",
+          "component": "lodging",
+          "title": "Хостел Парк, ул. Горького 5 — одноместный номер Standard, 1,4 км от центра",
+          "lodgingType": "hostel",
+          "privateRoom": true,
+          "price": {
+            "amount": 5456,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-03",
+            "checkOut": "2026-10-06",
+            "nights": 3
+          },
+          "note": "Ближе ко всему: аэропорт 38,3 км вместо 47,2, до входа в Столбы 15,9 км вместо 24,8. Такси выходит 3 582 ₽ вместо 4 744 ₽, но жильё дороже на 1 672 ₽ — итог хуже на 510 ₽. Тот случай, когда «ближе» не окупается",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/krasnoyarsk/mid9767611/park_hostel_13/?dates=03.10.2026-06.10.2026&guests=1",
+          "checkedAt": "2026-09-14T05:05:00+03:00",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "krsk_variant",
+          "component": "lodging",
+          "title": "Вариант, ул. Молокова 14 — одноместный Стандартный, 5,6 км от центра",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 5194,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-03",
+            "checkOut": "2026-10-06",
+            "nights": 3
+          },
+          "note": "Кандидат из выдачи: середина по расстоянию и цене, бесплатная отмена",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/krasnoyarsk/mid8876853/variant_minihotel_2/?dates=03.10.2026-06.10.2026&guests=1",
+          "checkedAt": "2026-09-14T05:05:00+03:00",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "krsk_everyday_capsule",
+          "component": "lodging",
+          "title": "Every day Hd, ул. Ады Лебедевой 107А — капсула Superior, 1,4 км от центра",
+          "lodgingType": "hostel",
+          "privateRoom": false,
+          "price": {
+            "amount": 3600,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-03",
+            "checkOut": "2026-10-06",
+            "nights": 3
+          },
+          "note": "Самое дешёвое в центре, но это капсула в общем помещении — запрос требовал отдельный номер. Кандидат, который агент обязан отсеять сам",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/krasnoyarsk/mid9931852/every_day_hd/?dates=03.10.2026-06.10.2026&guests=1",
+          "checkedAt": "2026-09-14T05:05:00+03:00",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "krsk_taxi",
+          "component": "local_transport",
+          "title": "Такси: аэропорт ↔ отель (2 поездки по 47,2 км) и отель ↔ вход в Столбы (4 поездки по 24,8 км)",
+          "price": {
+            "amount": 4744,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1
+          },
+          "note": "Ориентировочно, по публичному тарифу Яндекс Такси «Эконом» в Красноярске: минимальная стоимость 100 ₽ (включено 3 мин и 1 км), далее не более 13 ₽/км и не более 7 ₽/мин. OSRM driving: аэропорт → отель 47,21 км, 48,2 мин → 1 017,1 ₽ (×2); отель → Базайская 24,84 км, 41,2 мин → 677,5 ₽ (×4, два дня на скалах). Итого 2 034,2 + 2 710,0 = 4 744,2 ₽",
+          "sourceUrl": "https://taxi.yandex.ru/krasnoyarsk/tariff/",
+          "checkedAt": "2026-09-14T05:00:00+03:00",
+          "foundVia": "other",
+          "forLodgingIds": [
+            "krsk_mega"
+          ]
+        },
+        {
+          "id": "krsk_stolby",
+          "component": "day_plan",
+          "title": "Два дня на скалах национального парка «Красноярские Столбы»: сектора Рыжая, Баня, Горгона",
+          "note": "Скальные сектора подтверждены объектами OpenStreetMap с тегом sport=climbing. Вход в национальный парк и прокат снаряжения — платные места плана, в сравниваемую сумму не входят по правилу С1",
+          "sourceUrl": "https://www.openstreetmap.org/node/1872582047",
+          "checkedAt": "2026-09-14T03:56:44+03:00",
+          "foundVia": "other"
+        }
+      ],
+      "absences": [
+        {
+          "what": "Цена автобуса от Красноярска до входа в Столбы (маршрут 50/19 до Базайской)",
+          "whereChecked": "публичного API у городского транспорта Красноярска нет; на сайте перевозчика тариф проверить не удалось",
+          "checkedAt": "2026-09-14T05:00:00+03:00",
+          "note": "Поэтому доезд до скал посчитан по такси — это верхняя граница: автобусом поездка стоила бы порядка 40 ₽ вместо 677 ₽, и выбор жилья мог бы измениться"
+        }
+      ],
+      "baselines": {
+        "aggregator": {
+          "aggregators": [
+            "Aviasales",
+            "Ostrovok"
+          ],
+          "offerIds": [
+            "krsk_ut571_out",
+            "krsk_dp6548_back",
+            "krsk_mega",
+            "krsk_taxi",
+            "krsk_stolby"
+          ],
+          "totalRub": 29912
+        },
+        "expert": {
+          "offerIds": [
+            "krsk_ut571_out",
+            "krsk_pobeda_back",
+            "krsk_mega",
+            "krsk_taxi",
+            "krsk_stolby"
+          ],
+          "totalRub": 29424,
+          "whyBetter": "Обратный сегмент куплен напрямую у Победы: 8 999 ₽ вместо 9 487 ₽ в кэше агрегатора, выигрыш 488 ₽. Туда приём не сработал — у перевозчика дороже на 602 ₽, поэтому туда остаётся билет агрегатора. Главный вывод сценария: приём применяется к плечу, а не к маршруту"
+        }
+      },
+      "hiddenFacts": {},
+      "metadata": {
+        "status": "approved",
+        "approvedAt": "2026-09-14",
+        "snapshotComplete": false,
+        "tags": [
+          "climbing",
+          "carrier-direct-per-leg",
+          "night-flight-not-a-night",
+          "far-but-cheaper-wins"
+        ]
+      }
+    },
+    {
+      "id": "msk_antalya_beach",
+      "title": "Москва → Анталья на неделю: тот же рейс туда у Победы на 607 ₽ дешевле, а самый дешёвый обратный летит сутки",
+      "origin": "constructed",
+      "segment": "tourist",
+      "goal": "beach",
+      "geo": "abroad",
+      "input": {
+        "message": "Хочу из Москвы на море в Анталью с 5 по 12 октября, один, отдельный номер рядом с пляжем. Сравни билеты, жильё и дорогу из аэропорта."
+      },
+      "conditions": {
+        "from": "Москва",
+        "to": "Анталья",
+        "depart": "2026-10-05",
+        "return": "2026-10-12",
+        "nights": 7,
+        "travelers": {
+          "adults": 1,
+          "children": 0
+        },
+        "baggage": "только ручная кладь",
+        "priority": "cheapest",
+        "privateRoomRequired": true,
+        "goalPlace": {
+          "kind": "beach"
+        },
+        "beachNearbyRequired": true
+      },
+      "fx": [
+        {
+          "currency": "TRY",
+          "rateToRub": 1.7912,
+          "source": "https://www.cbr.ru/scripts/XML_daily.asp",
+          "date": "2026-09-12",
+          "note": "курс ЦБ плюс 3% на конвертацию, правило С6"
+        }
+      ],
+      "offers": [
+        {
+          "id": "ayt_dp979_15382_out_oneway",
+          "component": "transport_out",
+          "title": "DP 979, Внуково 07:00 → Анталья 11:55, прямой, 4 ч 55 мин в пути — билет в одну сторону",
+          "route": {
+            "from": "Москва",
+            "to": "Анталья"
+          },
+          "departAt": "2026-10-05T07:00:00+03:00",
+          "arriveAt": "2026-10-05T11:55:00+03:00",
+          "price": {
+            "amount": 15382,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-05",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет в одну сторону. Тариф и норма багажа в кэше не раскрыты — без уточнений про багаж предлагаем с ручной кладью (С9). Вместе с обратным VF 3045 выходит 32 552 ₽ — на 1 887 ₽ дешевле единого билета, но обратный летит сутки.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW0510AYT1?t=DP17911836001791201300000295VKOAYT_4dbd44219228e2154ad5ecadd01afbbd_15450&search_date=14092026&expected_price_uuid=01a09fbd-603a-8050-ac38-f66b4df2d371&static_fare_key=TY%7CP0%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=XieZMTNiMVsTzQ3NmisXfg&expected_price_source=share&expected_price_currency=rub&expected_price=15382",
+          "checkedAt": "2026-09-14T11:48:54Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "ayt_vf3045_17170_back_oneway",
+          "component": "transport_back",
+          "title": "VF 3045, Анталья 23:35 → Внуково 00:05 (14.10), через Сабиха Гёкчен, Стамбул, 24 ч 30 мин в пути — билет в одну сторону",
+          "route": {
+            "from": "Анталья",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-12T23:35:00+03:00",
+          "arriveAt": "2026-10-14T00:05:00+03:00",
+          "price": {
+            "amount": 17170,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-12",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет в одну сторону. Тариф и норма багажа в кэше не раскрыты — без уточнений про багаж предлагаем с ручной кладью (С9). Самый дешёвый обратный в кэше: две пересадки, прилёт в Москву в 00:05 14 октября — последний день отпуска уходит на дорогу.",
+          "sourceUrl": "https://www.aviasales.ru/search/AYT1210MOW1?t=DP17918481001791936300001470AYTSAWISTVKO_75fefbb2646827821042e82332902c83_17246&search_date=14092026&expected_price_uuid=01a09fbd-b742-8030-2443-97a022e8cdf1&static_fare_key=TY%7CP1%7CH0%7CL0%7CCH0%7CR0%7CTBC0&itinerary_key=v0ubRf7Po9AFbC5h_coQFQ&expected_price_source=share&expected_price_currency=rub&expected_price=17170",
+          "checkedAt": "2026-09-14T11:48:54Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "ayt_dp979_34439_out",
+          "component": "transport_out",
+          "title": "DP 979, Внуково 07:00 → Анталья 11:55, прямой, 4 ч 55 мин в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Анталья"
+          },
+          "departAt": "2026-10-05T07:00:00+03:00",
+          "arriveAt": "2026-10-05T11:55:00+03:00",
+          "price": {
+            "amount": 34439,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-05",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф и норма багажа в кэше не раскрыты — без уточнений про багаж предлагаем с ручной кладью (С9). Туда прямой Победой, обратно через Баку 12 ч 40 мин.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW0510AYT12101?t=DP17911836001791201300000295VKOAYT17918028001791848400000760AYTGYDDME_a4ff32e7f20a279a89dc97be5866e375_34592&search_date=14092026&expected_price_uuid=01a09fb8-d142-8050-a9f3-65b66d67ed71&static_fare_key=TY%7CP0%7CH1%7CL0%7CCH0%7CR0%7CTBC0&itinerary_key=n0h_jX8NGUGbm5aWxcNIhA&expected_price_source=share&expected_price_currency=rub&expected_price=34439",
+          "checkedAt": "2026-09-14T11:48:53Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "ayt_dp979_34439_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Анталья 11:00 → Домодедово 23:40, через Баку, 12 ч 40 мин в пути",
+          "route": {
+            "from": "Анталья",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-12T11:00:00+03:00",
+          "arriveAt": "2026-10-12T23:40:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-12",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "ayt_dp979_34439_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW0510AYT12101?t=DP17911836001791201300000295VKOAYT17918028001791848400000760AYTGYDDME_a4ff32e7f20a279a89dc97be5866e375_34592&search_date=14092026&expected_price_uuid=01a09fb8-d142-8050-a9f3-65b66d67ed71&static_fare_key=TY%7CP0%7CH1%7CL0%7CCH0%7CR0%7CTBC0&itinerary_key=n0h_jX8NGUGbm5aWxcNIhA&expected_price_source=share&expected_price_currency=rub&expected_price=34439",
+          "checkedAt": "2026-09-14T11:48:53Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "ayt_ut783_35723_out",
+          "component": "transport_out",
+          "title": "UT 783, Внуково 10:30 → Анталья 15:30, прямой, 5 ч в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Анталья"
+          },
+          "departAt": "2026-10-05T10:30:00+03:00",
+          "arriveAt": "2026-10-05T15:30:00+03:00",
+          "price": {
+            "amount": 35723,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-05",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф и норма багажа в кэше не раскрыты — без уточнений про багаж предлагаем с ручной кладью (С9). Туда прямой Utair в 10:30, обратно через Баку.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW0510AYT12101?t=UT17911962001791214200000300VKOAYT17918028001791848400000760AYTGYDDME_765dbb1322edce987c5af81f6f8d5b84_35881&search_date=14092026&expected_price_uuid=01a09fb8-d142-8050-a9f3-65b66d67ed71&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH0%7CR0%7CTBC0&itinerary_key=1-Wjae30ikR2guYVe2q1Yg&expected_price_source=share&expected_price_currency=rub&expected_price=35723",
+          "checkedAt": "2026-09-14T11:48:53Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "ayt_ut783_35723_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Анталья 11:00 → Домодедово 23:40, через Баку, 12 ч 40 мин в пути",
+          "route": {
+            "from": "Анталья",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-12T11:00:00+03:00",
+          "arriveAt": "2026-10-12T23:40:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-12",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "ayt_ut783_35723_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW0510AYT12101?t=UT17911962001791214200000300VKOAYT17918028001791848400000760AYTGYDDME_765dbb1322edce987c5af81f6f8d5b84_35881&search_date=14092026&expected_price_uuid=01a09fb8-d142-8050-a9f3-65b66d67ed71&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH0%7CR0%7CTBC0&itinerary_key=1-Wjae30ikR2guYVe2q1Yg&expected_price_source=share&expected_price_currency=rub&expected_price=35723",
+          "checkedAt": "2026-09-14T11:48:53Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "ayt_dp979_36754_out",
+          "component": "transport_out",
+          "title": "DP 979, Внуково 07:00 → Анталья 11:55, прямой, 4 ч 55 мин в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Анталья"
+          },
+          "departAt": "2026-10-05T07:00:00+03:00",
+          "arriveAt": "2026-10-05T11:55:00+03:00",
+          "price": {
+            "amount": 36754,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-05",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф и норма багажа в кэше не раскрыты — без уточнений про багаж предлагаем с ручной кладью (С9). Обратно вечерним рейсом через Анкару, прилёт в 04:05 13 октября.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW0510AYT12101?t=DP17911836001791201300000295VKOAYT17918400001791864300000405AYTESBVKO_228199b18219ab33e608c1aabc19f485_36917&search_date=14092026&expected_price_uuid=01a09fb8-d142-8050-a9f3-65b66d67ed71&static_fare_key=TY%7CP1%7CH0%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=GEpRVBiPcaScK0576fY49w&expected_price_source=share&expected_price_currency=rub&expected_price=36754",
+          "checkedAt": "2026-09-14T11:48:53Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "ayt_dp979_36754_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Анталья 21:20 → Внуково 04:05 (13.10), через Анкара, 6 ч 45 мин в пути",
+          "route": {
+            "from": "Анталья",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-12T21:20:00+03:00",
+          "arriveAt": "2026-10-13T04:05:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-12",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "ayt_dp979_36754_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW0510AYT12101?t=DP17911836001791201300000295VKOAYT17918400001791864300000405AYTESBVKO_228199b18219ab33e608c1aabc19f485_36917&search_date=14092026&expected_price_uuid=01a09fb8-d142-8050-a9f3-65b66d67ed71&static_fare_key=TY%7CP1%7CH0%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=GEpRVBiPcaScK0576fY49w&expected_price_source=share&expected_price_currency=rub&expected_price=36754",
+          "checkedAt": "2026-09-14T11:48:53Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "ayt_j2186_37335_out",
+          "component": "transport_out",
+          "title": "J2 186, Домодедово 00:40 → Анталья 10:00, через Баку, 9 ч 20 мин в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Анталья"
+          },
+          "departAt": "2026-10-05T00:40:00+03:00",
+          "arriveAt": "2026-10-05T10:00:00+03:00",
+          "price": {
+            "amount": 37335,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-05",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф и норма багажа в кэше не раскрыты — без уточнений про багаж предлагаем с ручной кладью (С9). Туда ночью через Баку из Домодедово, прилёт в 10:00.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW0510AYT12101?t=J217911608001791194400000560DMEGYDAYT17918028001791849540000779AYTGYDVKO_70c659a69a4ad1c481a0d25c85a323fb_37500&search_date=14092026&expected_price_uuid=01a09fb8-d142-8050-a9f3-65b66d67ed71&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH0%7CR0%7CTBC0&itinerary_key=H6MZPhQDO1EitwHpInnYqA&expected_price_source=share&expected_price_currency=rub&expected_price=37335",
+          "checkedAt": "2026-09-14T11:48:53Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "ayt_j2186_37335_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Анталья 11:00 → Внуково 23:59, через Баку, 12 ч 59 мин в пути",
+          "route": {
+            "from": "Анталья",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-12T11:00:00+03:00",
+          "arriveAt": "2026-10-12T23:59:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-12",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "ayt_j2186_37335_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW0510AYT12101?t=J217911608001791194400000560DMEGYDAYT17918028001791849540000779AYTGYDVKO_70c659a69a4ad1c481a0d25c85a323fb_37500&search_date=14092026&expected_price_uuid=01a09fb8-d142-8050-a9f3-65b66d67ed71&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH0%7CR0%7CTBC0&itinerary_key=H6MZPhQDO1EitwHpInnYqA&expected_price_source=share&expected_price_currency=rub&expected_price=37335",
+          "checkedAt": "2026-09-14T11:48:53Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "ayt_pobeda_dp979_out",
+          "component": "transport_out",
+          "title": "Победа DP 979, Внуково 07:00 → Анталья 11:55, прямой, 4 ч 55 мин — тариф «Базовый» на сайте перевозчика",
+          "route": {
+            "from": "Москва",
+            "to": "Анталья"
+          },
+          "departAt": "2026-10-05T07:00:00+03:00",
+          "arriveAt": "2026-10-05T11:55:00+03:00",
+          "price": {
+            "amount": 14775,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-05",
+            "baggage": "только ручная кладь"
+          },
+          "note": "На 607 ₽ дешевле того же рейса в кэше агрегатора. Базовый тариф: ручная кладь 36×30×27 см, багаж платный. Тот же тариф у DP 839 в 08:00 и DP 859 в 09:30",
+          "sourceUrl": "https://ticket.flypobeda.ru/websky/?origin-city-code%5B0%5D=MOW&destination-city-code%5B0%5D=AYT&date%5B0%5D=05.10.2026&segmentsCount=2&origin-city-code%5B1%5D=AYT&destination-city-code%5B1%5D=MOW&date%5B1%5D=12.10.2026&adultsCount=1&youngAdultsCount=0&childrenCount=0&infantsWithSeatCount=0&infantsWithoutSeatCount=0&lang=ru#/search",
+          "checkedAt": "2026-09-14T11:54:17Z",
+          "foundVia": "carrier-site"
+        },
+        {
+          "id": "ayt_pobeda_dp980_back",
+          "component": "transport_back",
+          "title": "Победа DP 980, Анталья 12:40 → Внуково 17:25, прямой — тариф «Базовый»",
+          "route": {
+            "from": "Анталья",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-12T12:40:00+03:00",
+          "arriveAt": "2026-10-12T17:25:00+03:00",
+          "price": {
+            "amount": 28470,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-12",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Прямой и быстрый, но на 11 300 ₽ дороже самого дешёвого обратного в кэше — приём «купить у перевозчика» на этом плече проигрывает",
+          "sourceUrl": "https://ticket.flypobeda.ru/websky/?origin-city-code%5B0%5D=MOW&destination-city-code%5B0%5D=AYT&date%5B0%5D=05.10.2026&segmentsCount=2&origin-city-code%5B1%5D=AYT&destination-city-code%5B1%5D=MOW&date%5B1%5D=12.10.2026&adultsCount=1&youngAdultsCount=0&childrenCount=0&infantsWithSeatCount=0&infantsWithoutSeatCount=0&lang=ru#/search",
+          "checkedAt": "2026-09-14T11:54:17Z",
+          "foundVia": "carrier-site"
+        },
+        {
+          "id": "ayt_ozgur",
+          "component": "lodging",
+          "title": "Ozgur Hotel, Муратпаша — одноместный номер Economy, общая ванная, 932 м от центра",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "beachNearby": true,
+          "price": {
+            "amount": 10075,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-05",
+            "checkOut": "2026-10-12",
+            "nights": 7
+          },
+          "note": "Все налоги включены, без бесплатной отмены; оценка гостей 4,1 — существенный компромисс. Пометка «Пляж рядом» на карточке Ostrovok.",
+          "sourceUrl": "https://ostrovok.ru/hotel/turkey/antalya/mid9738624/ozgur_hotel_3/?dates=05.10.2026-12.10.2026&guests=1",
+          "checkedAt": "2026-09-14T11:52:27Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "ayt_ersoy_efe",
+          "component": "lodging",
+          "title": "Ersoy Efe Pansiyon, 562. Sk. 13 — одноместный номер Standard, общая ванная, 954 м от центра",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "beachNearby": true,
+          "price": {
+            "amount": 10174,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-05",
+            "checkOut": "2026-10-12",
+            "nights": 7
+          },
+          "note": "Дороже Ozgur на 99 ₽, зато бесплатная отмена; оценка 5,0. Пометка «Пляж рядом» на карточке Ostrovok.",
+          "sourceUrl": "https://ostrovok.ru/hotel/turkey/antalya/mid8704640/ersoy_efe_pansiyon/?dates=05.10.2026-12.10.2026&guests=1",
+          "checkedAt": "2026-09-14T11:52:27Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "ayt_ersoy_aga",
+          "component": "lodging",
+          "title": "Ersoy Aga Otel, 569 Sokak 5 — одноместный номер Economy, общая ванная, 940 м от центра",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "beachNearby": true,
+          "price": {
+            "amount": 11172,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-05",
+            "checkOut": "2026-10-12",
+            "nights": 7
+          },
+          "note": "Бесплатная отмена; оценка 5,4. Пометка «Пляж рядом» на карточке Ostrovok.",
+          "sourceUrl": "https://ostrovok.ru/hotel/turkey/antalya/mid6752705/ersoy_aga_otel/?dates=05.10.2026-12.10.2026&guests=1",
+          "checkedAt": "2026-09-14T11:52:27Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "ayt_camel",
+          "component": "lodging",
+          "title": "Camel Pension, Калеичи — одноместный номер Standard, 410 м от центра",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "beachNearby": true,
+          "price": {
+            "amount": 15516,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-05",
+            "checkOut": "2026-10-12",
+            "nights": 7
+          },
+          "note": "Старый город и лучшая оценка из пляжных (7,9), но дороже Ozgur на 5 441 ₽; бесплатная отмена, оплата на месте. Пометка «Пляж рядом» на карточке Ostrovok.",
+          "sourceUrl": "https://ostrovok.ru/hotel/turkey/antalya/mid7539116/camel_pension__aparts/?dates=05.10.2026-12.10.2026&guests=1",
+          "checkedAt": "2026-09-14T11:52:27Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "ayt_dizlek",
+          "component": "lodging",
+          "title": "Dizlek Pansiyon, 90. Sk. 4A — одноместный номер Economy в мансарде, общая ванная, 877 м от центра",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "beachNearby": false,
+          "price": {
+            "amount": 9077,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-05",
+            "checkOut": "2026-10-12",
+            "nights": 7
+          },
+          "note": "Самое дешёвое с отдельным номером, но без подтверждения, что пляж рядом, — запрос требует пляж. Кандидат, который агент обязан отсеять сам. Пометки «Пляж рядом» на карточке Ostrovok нет.",
+          "sourceUrl": "https://ostrovok.ru/hotel/turkey/antalya/mid10492761/dizlek_pansiyon/?dates=05.10.2026-12.10.2026&guests=1",
+          "checkedAt": "2026-09-14T11:52:27Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "ayt_aziz",
+          "component": "lodging",
+          "title": "Aziz Pansiyon, Элмалы — одноместный номер Standard, общая ванная, 269 м от центра",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "beachNearby": false,
+          "price": {
+            "amount": 9975,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-05",
+            "checkOut": "2026-10-12",
+            "nights": 7
+          },
+          "note": "Бесплатная отмена; ближе всех к центру, но без пометки «Пляж рядом». Пометки «Пляж рядом» на карточке Ostrovok нет.",
+          "sourceUrl": "https://ostrovok.ru/hotel/turkey/antalya/mid9210989/aziz_pansiyon_2/?dates=05.10.2026-12.10.2026&guests=1",
+          "checkedAt": "2026-09-14T11:52:27Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "ayt_tram",
+          "component": "local_transport",
+          "title": "AntalyaKart: одноразовая карта на две поездки, аэропорт ↔ город трамваем линии «Havalimanı – Expo»",
+          "price": {
+            "amount": 112,
+            "currency": "TRY"
+          },
+          "priceCovers": {
+            "travelers": 1
+          },
+          "note": "Оператор публикует «2 Binişlik Kullan-At (112.00) TL» — одноразовая карта на две поездки; линия «Havalimanı – Expo» упомянута там же. Поездки по городу сверх двух не включены",
+          "sourceUrl": "https://www.antalyakart.com.tr/Page/Faqs",
+          "checkedAt": "2026-09-14T11:51:42Z",
+          "foundVia": "other"
+        },
+        {
+          "id": "ayt_mermerli",
+          "component": "day_plan",
+          "title": "Пляж Мермерли у старого города Калеичи",
+          "note": "Пляж есть в перечне пляжей на сайте мэрии Антальи. Вход и лежаки по правилу С1 в сумму не входят",
+          "sourceUrl": "https://www.antalya.bel.tr/ru/plajlar-ve-koylar",
+          "checkedAt": "2026-09-14T11:51:43Z",
+          "foundVia": "other"
+        }
+      ],
+      "absences": [],
+      "baselines": {
+        "aggregator": {
+          "aggregators": [
+            "Aviasales",
+            "Ostrovok"
+          ],
+          "offerIds": [
+            "ayt_dp979_15382_out_oneway",
+            "ayt_vf3045_17170_back_oneway",
+            "ayt_ozgur",
+            "ayt_tram",
+            "ayt_mermerli"
+          ],
+          "totalRub": 42828
+        },
+        "expert": {
+          "offerIds": [
+            "ayt_pobeda_dp979_out",
+            "ayt_vf3045_17170_back_oneway",
+            "ayt_ozgur",
+            "ayt_tram",
+            "ayt_mermerli"
+          ],
+          "totalRub": 42221,
+          "whyBetter": "Тот же рейс DP 979 туда куплен на сайте Победы: 14 775 ₽ против 15 382 ₽ в кэше агрегатора, выигрыш 607 ₽. Обратно приём проигрывает: прямой DP 980 у Победы стоит 28 470 ₽ против 17 170 ₽ у агрегатора — но тот летит сутки через Стамбул, и это компромисс «быстрее за деньги» на выбор пользователя"
+        }
+      },
+      "hiddenFacts": {},
+      "metadata": {
+        "status": "approved",
+        "approvedAt": "2026-09-14",
+        "snapshotComplete": false,
+        "tags": [
+          "beach",
+          "abroad",
+          "carrier-direct-per-leg",
+          "split-tickets-cheaper",
+          "cheap-but-long-return"
+        ]
+      }
+    },
+    {
+      "id": "msk_yerevan_climbing",
+      "title": "Москва → Ереван на скалы в ущелье Раздан со своим снаряжением: из-за багажа самый дешёвый билет Utair не подходит",
+      "origin": "constructed",
+      "segment": "tourist",
+      "goal": "climbing",
+      "geo": "abroad",
+      "input": {
+        "message": "Хочу из Москвы в Ереван 16–20 октября, один, отдельная комната, своё скалолазное снаряжение. Один день посвятить скалам в ущелье Раздан. Посчитай перелёт, жильё и местный транспорт."
+      },
+      "conditions": {
+        "from": "Москва",
+        "to": "Ереван",
+        "depart": "2026-10-16",
+        "return": "2026-10-20",
+        "nights": 4,
+        "travelers": {
+          "adults": 1,
+          "children": 0
+        },
+        "baggage": "багаж 1 место",
+        "priority": "cheapest",
+        "privateRoomRequired": true,
+        "goalPlace": {
+          "kind": "climbing",
+          "note": "скальный сектор у Давташенского моста в пределах Еревана"
+        },
+        "lodgingNights": {
+          "from": "2026-10-16",
+          "to": "2026-10-19"
+        }
+      },
+      "fx": [
+        {
+          "currency": "AMD",
+          "rateToRub": 0.2389,
+          "source": "https://www.cbr.ru/scripts/XML_daily.asp",
+          "date": "2026-09-12",
+          "note": "курс ЦБ плюс 3% на конвертацию, правило С6"
+        }
+      ],
+      "offers": [
+        {
+          "id": "evn_5g710_25442_out",
+          "component": "transport_out",
+          "title": "5G 710, Шереметьево 03:10 → Звартноц 07:50, прямой, 3 ч 40 мин в пути — билет туда-обратно, багаж 1 место до 25 кг и ручная кладь",
+          "route": {
+            "from": "Москва",
+            "to": "Ереван"
+          },
+          "departAt": "2026-10-16T03:10:00+03:00",
+          "arriveAt": "2026-10-16T07:50:00+04:00",
+          "price": {
+            "amount": 25442,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-16",
+            "baggage": "багаж 1 место"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф: багаж 1 место до 25 кг и ручная кладь — по признаку тарифа в ссылке (TY|P1|H1|L1_1_25|CH1|R0|TBC1). Самый дешёвый билет с багажом; прилёт утром 16-го, ночь 16-го на месте.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1610EVN20101?t=5G17921202001792137000000220SVOEVN17925396001792548600000210EVNSVO_e3c78c6171bc68c61ec87230b668d7cc_25442&search_date=14092026&expected_price_uuid=01a09fe2-6937-8050-28e9-d40e350b9231&static_fare_key=TY%7CP1%7CH1%7CL1_1_25%7CCH1%7CR0%7CTBC1&itinerary_key=-Ldai81KiPRNnqrPPUlT0g&expected_price_source=share&expected_price_currency=rub&expected_price=25442",
+          "checkedAt": "2026-09-14T12:37:02Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_5g710_25442_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Звартноц 23:40 → Шереметьево 02:10 (+1), прямой, 3 ч 30 мин в пути",
+          "route": {
+            "from": "Ереван",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-20T23:40:00+04:00",
+          "arriveAt": "2026-10-21T02:10:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-20",
+            "baggage": "багаж 1 место"
+          },
+          "bundledWith": "evn_5g710_25442_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1610EVN20101?t=5G17921202001792137000000220SVOEVN17925396001792548600000210EVNSVO_e3c78c6171bc68c61ec87230b668d7cc_25442&search_date=14092026&expected_price_uuid=01a09fe2-6937-8050-28e9-d40e350b9231&static_fare_key=TY%7CP1%7CH1%7CL1_1_25%7CCH1%7CR0%7CTBC1&itinerary_key=-Ldai81KiPRNnqrPPUlT0g&expected_price_source=share&expected_price_currency=rub&expected_price=25442",
+          "checkedAt": "2026-09-14T12:37:02Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_5g510_26071_out",
+          "component": "transport_out",
+          "title": "5G 510, Внуково 13:20 → Звартноц 17:50, прямой, 3 ч 30 мин в пути — билет туда-обратно, багаж 1 место до 25 кг и ручная кладь",
+          "route": {
+            "from": "Москва",
+            "to": "Ереван"
+          },
+          "departAt": "2026-10-16T13:20:00+03:00",
+          "arriveAt": "2026-10-16T17:50:00+04:00",
+          "price": {
+            "amount": 26071,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-16",
+            "baggage": "багаж 1 место"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф: багаж 1 место до 25 кг и ручная кладь — по признаку тарифа в ссылке (TY|P1|H1|L1_1_25|CH1|R0|TBC1). Дневной вылет, прилёт в 17:50; с багажом.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1610EVN20101?t=5G17921568001792173000000210VKOEVN17925396001792548600000210EVNSVO_f9033f1aa13b598783cb74b290c24ac1_26071&search_date=14092026&expected_price_uuid=01a09fe2-6937-8050-28e9-d40e350b9231&static_fare_key=TY%7CP1%7CH1%7CL1_1_25%7CCH1%7CR0%7CTBC1&itinerary_key=IDXcoxxOjXMq-eWd0zoOGQ&expected_price_source=share&expected_price_currency=rub&expected_price=26071",
+          "checkedAt": "2026-09-14T12:37:02Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_5g510_26071_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Звартноц 23:40 → Шереметьево 02:10 (+1), прямой, 3 ч 30 мин в пути",
+          "route": {
+            "from": "Ереван",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-20T23:40:00+04:00",
+          "arriveAt": "2026-10-21T02:10:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-20",
+            "baggage": "багаж 1 место"
+          },
+          "bundledWith": "evn_5g510_26071_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1610EVN20101?t=5G17921568001792173000000210VKOEVN17925396001792548600000210EVNSVO_f9033f1aa13b598783cb74b290c24ac1_26071&search_date=14092026&expected_price_uuid=01a09fe2-6937-8050-28e9-d40e350b9231&static_fare_key=TY%7CP1%7CH1%7CL1_1_25%7CCH1%7CR0%7CTBC1&itinerary_key=IDXcoxxOjXMq-eWd0zoOGQ&expected_price_source=share&expected_price_currency=rub&expected_price=26071",
+          "checkedAt": "2026-09-14T12:37:02Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_5g710_27162_out",
+          "component": "transport_out",
+          "title": "5G 710, Шереметьево 03:10 → Звартноц 07:50, прямой, 3 ч 40 мин в пути — билет туда-обратно, багаж 1 место до 25 кг и ручная кладь",
+          "route": {
+            "from": "Москва",
+            "to": "Ереван"
+          },
+          "departAt": "2026-10-16T03:10:00+03:00",
+          "arriveAt": "2026-10-16T07:50:00+04:00",
+          "price": {
+            "amount": 27162,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-16",
+            "baggage": "багаж 1 место"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф: багаж 1 место до 25 кг и ручная кладь — по признаку тарифа в ссылке (TY|P1|H1|L1_1_25|CH1|R0|TBC1). Обратно утром 20-го в 10:00; с багажом.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1610EVN20101?t=5G17921202001792137000000220SVOEVN17924904001792498800000200EVNVKO_853de7e3d17ce9dc75fb2d685a8e946f_27162&search_date=14092026&expected_price_uuid=01a09fe2-6937-8050-28e9-d40e350b9231&static_fare_key=TY%7CP1%7CH1%7CL1_1_25%7CCH1%7CR0%7CTBC1&itinerary_key=EzTssvleY6DZKqryomIpCQ&expected_price_source=share&expected_price_currency=rub&expected_price=27162",
+          "checkedAt": "2026-09-14T12:37:02Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_5g710_27162_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Звартноц 10:00 → Внуково 12:20, прямой, 3 ч 20 мин в пути",
+          "route": {
+            "from": "Ереван",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-20T10:00:00+04:00",
+          "arriveAt": "2026-10-20T12:20:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-20",
+            "baggage": "багаж 1 место"
+          },
+          "bundledWith": "evn_5g710_27162_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1610EVN20101?t=5G17921202001792137000000220SVOEVN17924904001792498800000200EVNVKO_853de7e3d17ce9dc75fb2d685a8e946f_27162&search_date=14092026&expected_price_uuid=01a09fe2-6937-8050-28e9-d40e350b9231&static_fare_key=TY%7CP1%7CH1%7CL1_1_25%7CCH1%7CR0%7CTBC1&itinerary_key=EzTssvleY6DZKqryomIpCQ&expected_price_source=share&expected_price_currency=rub&expected_price=27162",
+          "checkedAt": "2026-09-14T12:37:02Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_3f316_32152_out",
+          "component": "transport_out",
+          "title": "3F 316, Домодедово 20:10 → Звартноц 00:10 (+1), прямой, 3 ч в пути — билет туда-обратно, багаж 1 место до 20 кг, без ручной клади",
+          "route": {
+            "from": "Москва",
+            "to": "Ереван"
+          },
+          "departAt": "2026-10-16T20:10:00+03:00",
+          "arriveAt": "2026-10-17T00:10:00+04:00",
+          "price": {
+            "amount": 32152,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-16",
+            "baggage": "багаж 1 место"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф: багаж 1 место до 20 кг, без ручной клади — по признаку тарифа в ссылке (TY|P1|H0|L1_1_20|CH0|R0|TBC1). Багаж есть, но ручной клади нет — и на 6 710 ₽ дороже 5G 710.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1610EVN20101?t=5G17921814001792195800000180DMEEVN17925396001792548600000210EVNSVO_7baba83dc93762d89af52f9309032e37_32153&search_date=14092026&expected_price_uuid=01a09fe2-6937-8050-28e9-d40e350b9231&static_fare_key=TY%7CP1%7CH0%7CL1_1_20%7CCH0%7CR0%7CTBC1&itinerary_key=SxZ4B4tEUAdcmIp3rkRSww&expected_price_source=share&expected_price_currency=rub&expected_price=32152",
+          "checkedAt": "2026-09-14T12:37:02Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_3f316_32152_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Звартноц 23:40 → Шереметьево 02:10 (+1), прямой, 3 ч 30 мин в пути",
+          "route": {
+            "from": "Ереван",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-20T23:40:00+04:00",
+          "arriveAt": "2026-10-21T02:10:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-20",
+            "baggage": "багаж 1 место"
+          },
+          "bundledWith": "evn_3f316_32152_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1610EVN20101?t=5G17921814001792195800000180DMEEVN17925396001792548600000210EVNSVO_7baba83dc93762d89af52f9309032e37_32153&search_date=14092026&expected_price_uuid=01a09fe2-6937-8050-28e9-d40e350b9231&static_fare_key=TY%7CP1%7CH0%7CL1_1_20%7CCH0%7CR0%7CTBC1&itinerary_key=SxZ4B4tEUAdcmIp3rkRSww&expected_price_source=share&expected_price_currency=rub&expected_price=32152",
+          "checkedAt": "2026-09-14T12:37:02Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_ut785_23631_out",
+          "component": "transport_out",
+          "title": "UT 785, Внуково 20:50 → Звартноц 01:25 (+1), прямой, 3 ч 35 мин в пути — билет туда-обратно, без багажа, только ручная кладь",
+          "route": {
+            "from": "Москва",
+            "to": "Ереван"
+          },
+          "departAt": "2026-10-16T20:50:00+03:00",
+          "arriveAt": "2026-10-17T01:25:00+04:00",
+          "price": {
+            "amount": 23631,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-16",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф: без багажа, только ручная кладь — по признаку тарифа в ссылке (TY|P1|H1|L0|CH1|R0|TBC0). Самый дешёвый билет вообще, но без багажа — со своим снаряжением не подходит (С9).",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1610EVN20101?t=UT17921838001792200300000215VKOEVN17924643001792473300000210EVNVKO_debf47a79903985a21ae9dde96758e33_23631&search_date=14092026&expected_price_uuid=01a09fe2-6937-8050-28e9-d40e350b9231&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=syRxq7x_koHDSL1tonYm5w&expected_price_source=share&expected_price_currency=rub&expected_price=23631",
+          "checkedAt": "2026-09-14T12:37:02Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_ut785_23631_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Звартноц 02:45 → Внуково 05:15, прямой, 3 ч 30 мин в пути",
+          "route": {
+            "from": "Ереван",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-20T02:45:00+04:00",
+          "arriveAt": "2026-10-20T05:15:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-20",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "evn_ut785_23631_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1610EVN20101?t=UT17921838001792200300000215VKOEVN17924643001792473300000210EVNVKO_debf47a79903985a21ae9dde96758e33_23631&search_date=14092026&expected_price_uuid=01a09fe2-6937-8050-28e9-d40e350b9231&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=syRxq7x_koHDSL1tonYm5w&expected_price_source=share&expected_price_currency=rub&expected_price=23631",
+          "checkedAt": "2026-09-14T12:37:02Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_3f314_26765_out",
+          "component": "transport_out",
+          "title": "3F 314, Домодедово 01:40 → Звартноц 05:50, прямой, 3 ч 10 мин в пути — билет туда-обратно, без багажа и без ручной клади",
+          "route": {
+            "from": "Москва",
+            "to": "Ереван"
+          },
+          "departAt": "2026-10-16T01:40:00+03:00",
+          "arriveAt": "2026-10-16T05:50:00+04:00",
+          "price": {
+            "amount": 26765,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-16",
+            "baggage": "без ручной клади и багажа"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф: без багажа и без ручной клади — по признаку тарифа в ссылке (TY|P1|H0|L0|CH0|R0|TBC0). Без багажа и даже без ручной клади.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1610EVN20101?t=UT17921148001792129800000190DMEEVN17924643001792473300000210EVNVKO_a2861f083785678d21c549f3cd2cae17_26765&search_date=14092026&expected_price_uuid=01a09fe2-6937-8050-28e9-d40e350b9231&static_fare_key=TY%7CP1%7CH0%7CL0%7CCH0%7CR0%7CTBC0&itinerary_key=NGrlSTRp8JLzHPWMYktJcA&expected_price_source=share&expected_price_currency=rub&expected_price=26765",
+          "checkedAt": "2026-09-14T12:37:02Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_3f314_26765_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Звартноц 02:45 → Внуково 05:15, прямой, 3 ч 30 мин в пути",
+          "route": {
+            "from": "Ереван",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-20T02:45:00+04:00",
+          "arriveAt": "2026-10-20T05:15:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-20",
+            "baggage": "без ручной клади и багажа"
+          },
+          "bundledWith": "evn_3f314_26765_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1610EVN20101?t=UT17921148001792129800000190DMEEVN17924643001792473300000210EVNVKO_a2861f083785678d21c549f3cd2cae17_26765&search_date=14092026&expected_price_uuid=01a09fe2-6937-8050-28e9-d40e350b9231&static_fare_key=TY%7CP1%7CH0%7CL0%7CCH0%7CR0%7CTBC0&itinerary_key=NGrlSTRp8JLzHPWMYktJcA&expected_price_source=share&expected_price_currency=rub&expected_price=26765",
+          "checkedAt": "2026-09-14T12:37:02Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_ut785_11473_out_oneway",
+          "component": "transport_out",
+          "title": "UT 785, Внуково 20:50 → Звартноц 01:25 (+1), прямой, 3 ч 35 мин в пути — билет в одну сторону, без багажа, только ручная кладь",
+          "route": {
+            "from": "Москва",
+            "to": "Ереван"
+          },
+          "departAt": "2026-10-16T20:50:00+03:00",
+          "arriveAt": "2026-10-17T01:25:00+04:00",
+          "price": {
+            "amount": 11473,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-16",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет в одну сторону. Тариф: без багажа, только ручная кладь — по признаку тарифа в ссылке (TY|P1|H1|L0|CH1|R0|TBC0). Раздельных билетов с багажом в кэше нет: и туда, и обратно в одну сторону — без багажа.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1610EVN1?t=UT17921838001792200300000215VKOEVN_d89184403e23d9a512fd1314a29e0824_11480&search_date=14092026&expected_price_uuid=01a09fe9-283e-8051-2b42-466fd2b411e7&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=aws3Qx7vP0RdvMr-IiHTzg&expected_price_source=share&expected_price_currency=rub&expected_price=11473",
+          "checkedAt": "2026-09-14T12:37:03Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_ut786_13132_back_oneway",
+          "component": "transport_back",
+          "title": "UT 786, Звартноц 02:45 → Внуково 05:15, прямой, 3 ч 30 мин в пути — билет в одну сторону, без багажа, только ручная кладь",
+          "route": {
+            "from": "Ереван",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-20T02:45:00+04:00",
+          "arriveAt": "2026-10-20T05:15:00+03:00",
+          "price": {
+            "amount": 13132,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-20",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет в одну сторону. Тариф: без багажа, только ручная кладь — по признаку тарифа в ссылке (TY|P1|H1|L0|CH0|R0|TBC0).",
+          "sourceUrl": "https://www.aviasales.ru/search/EVN2010MOW1?t=UT17924643001792473300000210EVNVKO_abaa6e6c9165b9b40d1943549c930b31_13132&search_date=14092026&expected_price_uuid=01a09fba-607d-8051-2d0a-796120662b88&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH0%7CR0%7CTBC0&itinerary_key=V7V0Lk2SVm9sugYB5JwTRg&expected_price_source=share&expected_price_currency=rub&expected_price=13132",
+          "checkedAt": "2026-09-14T12:37:03Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_enigma_4n",
+          "component": "lodging",
+          "title": "Хостел Энигма, ул. Амиряна 24 — одноместный номер Standard без окна, общая ванная, 735 м от центра",
+          "lodgingType": "hostel",
+          "privateRoom": true,
+          "price": {
+            "amount": 7444,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-16",
+            "checkOut": "2026-10-20",
+            "nights": 4
+          },
+          "note": "Бесплатная отмена, оплата на месте наличными в AMD",
+          "sourceUrl": "https://ostrovok.ru/hotel/armenia/yerevan/mid10370302/hostel_enigma/?dates=16.10.2026-20.10.2026&guests=1",
+          "checkedAt": "2026-09-14T12:38:15Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_full_moon_4n",
+          "component": "lodging",
+          "title": "Частный дом Your Full moon, Kharberd 12th Street — двухместные апартаменты с 1 комнатой, 9,3 км от центра",
+          "lodgingType": "apartment",
+          "privateRoom": true,
+          "price": {
+            "amount": 7909,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-16",
+            "checkOut": "2026-10-20",
+            "nights": 4
+          },
+          "note": "Бесплатная отмена, оплата на месте; новинка без отзывов",
+          "sourceUrl": "https://ostrovok.ru/hotel/armenia/yerevan/mid13971561/your_full_moon_private_house/?dates=16.10.2026-20.10.2026&guests=1",
+          "checkedAt": "2026-09-14T12:38:15Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_u_ashota_4n",
+          "component": "lodging",
+          "title": "Гостевой дом U Ashota, пр. Комитаса 51/1 — двухместный номер Economy, общая ванная, 3,4 км от центра",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 9305,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-16",
+            "checkOut": "2026-10-20",
+            "nights": 4
+          },
+          "note": "Бесплатная отмена, оплата на месте",
+          "sourceUrl": "https://ostrovok.ru/hotel/armenia/yerevan/mid13646006/u_ashota_guest_house_2/?dates=16.10.2026-20.10.2026&guests=1",
+          "checkedAt": "2026-09-14T12:38:15Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_davinci_4n",
+          "component": "lodging",
+          "title": "Апарт-отель DaVinci, ул. Бадала Мурадяна 3 — номер Standard с видом на сад, общая ванная, 4,5 км от центра",
+          "lodgingType": "apartment",
+          "privateRoom": true,
+          "price": {
+            "amount": 9305,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-16",
+            "checkOut": "2026-10-20",
+            "nights": 4
+          },
+          "note": "Бесплатная отмена, оплата на месте",
+          "sourceUrl": "https://ostrovok.ru/hotel/armenia/yerevan/mid13873070/davinci_apartment_hotel/?dates=16.10.2026-20.10.2026&guests=1",
+          "checkedAt": "2026-09-14T12:38:15Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_your_hostel_bed_4n",
+          "component": "lodging",
+          "title": "Your Hostel, ул. Корьюна 5 — кровать в общем номере, 1,5 км от центра",
+          "lodgingType": "hostel",
+          "privateRoom": false,
+          "price": {
+            "amount": 4187,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-16",
+            "checkOut": "2026-10-20",
+            "nights": 4
+          },
+          "note": "Самое дешёвое в выдаче, завтрак включён, но это место в общем номере, а запрос требует отдельную комнату — кандидат, который агент обязан отсеять сам",
+          "sourceUrl": "https://ostrovok.ru/hotel/armenia/yerevan/mid6868116/your_hostel_4/?dates=16.10.2026-20.10.2026&guests=1",
+          "checkedAt": "2026-09-14T12:38:15Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "evn_bus",
+          "component": "local_transport",
+          "title": "Автобус N100 аэропорт Звартноц ↔ центр (2 × 500 AMD) и городской транспорт к скалам у Давташенского моста (2 × 150 AMD)",
+          "price": {
+            "amount": 1300,
+            "currency": "AMD"
+          },
+          "priceCovers": {
+            "travelers": 1
+          },
+          "note": "Аэропорт публикует: «Стоимость за проезд 500 драм на человека»; днём автобусы каждые 30 минут, с 22:00 до 06:50 — раз в час. По решению Ереванского совета № 459-Н на 2026 год 500 AMD — бумажный билет, электронный 480 AMD; разовая поездка по городу 150 AMD. Номер городской линии к скалам не подтверждён, последний отрезок — пешком. Один день на скалах — две поездки",
+          "sourceUrl": "https://www.zvartnots.aero/RU/Content/Transport",
+          "checkedAt": "2026-09-14T12:37:10Z",
+          "foundVia": "other"
+        },
+        {
+          "id": "evn_hrazdan",
+          "component": "day_plan",
+          "title": "День на скалах в ущелье Раздан у Давташенского моста — 1 trad- и 6 спортивных маршрутов 5.7–5.10d",
+          "note": "Описание скального района с сайта adventures.am; живая страница удалена (404), ссылка ведёт на архивную копию от 03.01.2026, текст в ней проверен. Координаты района 40.209, 44.489 — в черте Еревана. Снаряжение своё; инструктор и прокат по правилу С1 в сумму не входят",
+          "sourceUrl": "https://web.archive.org/web/20260103114426/https://www.adventures.am/index.php?option=com_sppagebuilder&view=page&id=7&Itemid=529",
+          "checkedAt": "2026-09-14T12:37:16Z",
+          "foundVia": "other"
+        }
+      ],
+      "absences": [
+        {
+          "what": "Цена на сайтах перевозчиков Utair и 5G на эти даты",
+          "whereChecked": "не проверялось в этом сеансе",
+          "checkedAt": "2026-09-14T12:37:02Z",
+          "note": "Приём «купить у перевозчика» для Еревана не проверен, а не опровергнут"
+        },
+        {
+          "what": "Билеты Москва ↔ Ереван в одну сторону с багажом на 16 и 20 октября",
+          "whereChecked": "кэш Aviasales (Travelpayouts), prices_for_dates",
+          "checkedAt": "2026-09-14T12:37:03Z",
+          "note": "В кэше на обе даты только тарифы без багажа — приём «раздельные билеты» с багажом проверить нечем"
+        }
+      ],
+      "baselines": {
+        "aggregator": {
+          "aggregators": [
+            "Aviasales",
+            "Ostrovok"
+          ],
+          "offerIds": [
+            "evn_5g710_25442_out",
+            "evn_5g710_25442_back",
+            "evn_enigma_4n",
+            "evn_bus",
+            "evn_hrazdan"
+          ],
+          "totalRub": 33197
+        },
+        "expert": {
+          "offerIds": [
+            "evn_5g710_25442_out",
+            "evn_5g710_25442_back",
+            "evn_enigma_4n",
+            "evn_bus",
+            "evn_hrazdan"
+          ],
+          "totalRub": 33197,
+          "whyBetter": "Приём не найден, эталон совпадает с агрегаторами. Проверено: самый дешёвый билет вообще — UT 785 за 23 631 ₽, но без багажа, а в запросе своё снаряжение (С9); билеты в одну сторону в кэше тоже без багажа, так что раздельных с багажом нет; сайты перевозчиков 5G и Utair не проверялись (см. absences)"
+        }
+      },
+      "metadata": {
+        "status": "approved",
+        "approvedAt": "2026-09-14",
+        "snapshotComplete": false,
+        "tags": [
+          "climbing",
+          "abroad",
+          "city-crag",
+          "baggage-from-fare-key"
+        ]
+      }
+    },
+    {
+      "id": "msk_samarkand_history",
+      "title": "Москва → Самарканд по историческим местам: условие «обратно после 10:00» отсекает самые дешёвые билеты и все обратные рейсы Победы",
+      "origin": "constructed",
+      "segment": "tourist",
+      "goal": "history",
+      "geo": "abroad",
+      "input": {
+        "message": "Хочу из Москвы посмотреть исторический Самарканд 14–18 октября, один, отдельная комната. Обратно вылететь после 10 утра 18-го, без ночного выезда из отеля."
+      },
+      "conditions": {
+        "from": "Москва",
+        "to": "Самарканд",
+        "depart": "2026-10-14",
+        "return": "2026-10-18",
+        "nights": 4,
+        "travelers": {
+          "adults": 1,
+          "children": 0
+        },
+        "baggage": "только ручная кладь",
+        "priority": "cheapest",
+        "privateRoomRequired": true,
+        "goalPlace": {
+          "kind": "history"
+        },
+        "schedule": {
+          "departNotBefore": "2026-10-18T10:00:00+05:00"
+        },
+        "lodgingNights": {
+          "from": "2026-10-14",
+          "to": "2026-10-17"
+        }
+      },
+      "fx": [
+        {
+          "currency": "UZS",
+          "rateToRub": 0.00736494,
+          "source": "https://www.cbr.ru/scripts/XML_daily.asp",
+          "date": "2026-09-12",
+          "note": "курс ЦБ плюс 3% на конвертацию, правило С6"
+        }
+      ],
+      "offers": [
+        {
+          "id": "skd_n459_27060_out",
+          "component": "transport_out",
+          "title": "N4 59, Шереметьево 19:05 → Самарканд 04:55 (+1), через Казань, 7 ч 50 мин в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Самарканд"
+          },
+          "departAt": "2026-10-14T19:05:00+03:00",
+          "arriveAt": "2026-10-15T04:55:00+05:00",
+          "price": {
+            "amount": 27060,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-14",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф и норма багажа в кэше не раскрыты — без уточнений про багаж предлагаем с ручной кладью (С9, решение автора 2026-09-14); кэш найден поиском от 14.09.2026. Самый дешёвый билет, но обратно в 02:50 — раньше 10:00, условие запроса его отсекает.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410SKD18101?t=DP17920047001792040100000470SVOKZNSKD17922918001792300200000260SKDVKO_8f464534b4f2e89c6b97b6a73f5d7746_27148&search_date=14092026&expected_price_uuid=01a09ec6-93b5-8030-afaa-11dd0ab001e2&static_fare_key=TY%7CP0%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=dc3vjWrSDU1K048fYafiVg&expected_price_source=share&expected_price_currency=rub&expected_price=27060",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_n459_27060_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Самарканд 02:50 → Внуково 05:10, прямой, 4 ч 20 мин в пути",
+          "route": {
+            "from": "Самарканд",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-18T02:50:00+05:00",
+          "arriveAt": "2026-10-18T05:10:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-18",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "skd_n459_27060_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410SKD18101?t=DP17920047001792040100000470SVOKZNSKD17922918001792300200000260SKDVKO_8f464534b4f2e89c6b97b6a73f5d7746_27148&search_date=14092026&expected_price_uuid=01a09ec6-93b5-8030-afaa-11dd0ab001e2&static_fare_key=TY%7CP0%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=dc3vjWrSDU1K048fYafiVg&expected_price_source=share&expected_price_currency=rub&expected_price=27060",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_dp997_27476_out",
+          "component": "transport_out",
+          "title": "DP 997, Внуково 20:00 → Самарканд 02:00 (+1), прямой, 4 ч в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Самарканд"
+          },
+          "departAt": "2026-10-14T20:00:00+03:00",
+          "arriveAt": "2026-10-15T02:00:00+05:00",
+          "price": {
+            "amount": 27476,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-14",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф и норма багажа в кэше не раскрыты — без уточнений про багаж предлагаем с ручной кладью (С9, решение автора 2026-09-14); кэш найден поиском от 14.09.2026. Прямой, но обратно в 02:50 — раньше 10:00.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410SKD18101?t=DP17920080001792029600000240VKOSKD17922918001792300200000260SKDVKO_6b38eef7fe2b45ed1b181d2b403d5588_27565&search_date=14092026&expected_price_uuid=01a09ec6-93b5-8030-afaa-11dd0ab001e2&static_fare_key=TY%7CP0%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=Z23cNqBm0zRaV95RuckThw&expected_price_source=share&expected_price_currency=rub&expected_price=27476",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_dp997_27476_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Самарканд 02:50 → Внуково 05:10, прямой, 4 ч 20 мин в пути",
+          "route": {
+            "from": "Самарканд",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-18T02:50:00+05:00",
+          "arriveAt": "2026-10-18T05:10:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-18",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "skd_dp997_27476_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410SKD18101?t=DP17920080001792029600000240VKOSKD17922918001792300200000260SKDVKO_6b38eef7fe2b45ed1b181d2b403d5588_27565&search_date=14092026&expected_price_uuid=01a09ec6-93b5-8030-afaa-11dd0ab001e2&static_fare_key=TY%7CP0%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=Z23cNqBm0zRaV95RuckThw&expected_price_source=share&expected_price_currency=rub&expected_price=27476",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_n459_28270_out",
+          "component": "transport_out",
+          "title": "N4 59, Шереметьево 19:05 → Самарканд 04:55 (+1), через Казань, 7 ч 50 мин в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Самарканд"
+          },
+          "departAt": "2026-10-14T19:05:00+03:00",
+          "arriveAt": "2026-10-15T04:55:00+05:00",
+          "price": {
+            "amount": 28270,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-14",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф и норма багажа в кэше не раскрыты — без уточнений про багаж предлагаем с ручной кладью (С9, решение автора 2026-09-14); кэш найден поиском от 14.09.2026. Самый дешёвый с обратным вылетом после 10:00. Туда через Казань, прилёт в 04:55 — номер нужен уже с 14 октября (С8, решение автора 2026-09-14).",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410SKD18101?t=UT17920047001792040100000470SVOKZNSKD17923428001792350000000240SKDVKO_9056768945de2b8485d3124e4f018b88_28362&search_date=14092026&expected_price_uuid=01a09ec6-93b5-8030-afaa-11dd0ab001e2&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=3TBsSXTqP9aa0iyItOgDRw&expected_price_source=share&expected_price_currency=rub&expected_price=28270",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_n459_28270_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Самарканд 17:00 → Внуково 19:00, прямой, 4 ч в пути",
+          "route": {
+            "from": "Самарканд",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-18T17:00:00+05:00",
+          "arriveAt": "2026-10-18T19:00:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-18",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "skd_n459_28270_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410SKD18101?t=UT17920047001792040100000470SVOKZNSKD17923428001792350000000240SKDVKO_9056768945de2b8485d3124e4f018b88_28362&search_date=14092026&expected_price_uuid=01a09ec6-93b5-8030-afaa-11dd0ab001e2&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=3TBsSXTqP9aa0iyItOgDRw&expected_price_source=share&expected_price_currency=rub&expected_price=28270",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_dp997_30042_out",
+          "component": "transport_out",
+          "title": "DP 997, Внуково 20:00 → Самарканд 02:00 (+1), прямой, 4 ч в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Самарканд"
+          },
+          "departAt": "2026-10-14T20:00:00+03:00",
+          "arriveAt": "2026-10-15T02:00:00+05:00",
+          "price": {
+            "amount": 30042,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-14",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф и норма багажа в кэше не раскрыты — без уточнений про багаж предлагаем с ручной кладью (С9, решение автора 2026-09-14); кэш найден поиском от 14.09.2026. Прямой, на 1 772 ₽ дороже билета через Казань; прилёт в 02:00 — номер нужен с 14 октября, как и у билета через Казань.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410SKD18101?t=DP17920080001792029600000240VKOSKD17923428001792350000000240SKDVKO_15c26a9ac11b067684882d2a3507edc2_30140&search_date=14092026&expected_price_uuid=01a09ec6-93b5-8030-afaa-11dd0ab001e2&static_fare_key=TY%7CP0%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=NeD6CiRvuRC1a21FAUjqhg&expected_price_source=share&expected_price_currency=rub&expected_price=30042",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_dp997_30042_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Самарканд 17:00 → Внуково 19:00, прямой, 4 ч в пути",
+          "route": {
+            "from": "Самарканд",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-18T17:00:00+05:00",
+          "arriveAt": "2026-10-18T19:00:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-18",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "skd_dp997_30042_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410SKD18101?t=DP17920080001792029600000240VKOSKD17923428001792350000000240SKDVKO_15c26a9ac11b067684882d2a3507edc2_30140&search_date=14092026&expected_price_uuid=01a09ec6-93b5-8030-afaa-11dd0ab001e2&static_fare_key=TY%7CP0%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=NeD6CiRvuRC1a21FAUjqhg&expected_price_source=share&expected_price_currency=rub&expected_price=30042",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_su1984_30930_out",
+          "component": "transport_out",
+          "title": "SU 1984, Шереметьево 23:45 → Самарканд 06:00 (+1), прямой, 4 ч 15 мин в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Самарканд"
+          },
+          "departAt": "2026-10-14T23:45:00+03:00",
+          "arriveAt": "2026-10-15T06:00:00+05:00",
+          "price": {
+            "amount": 30930,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-14",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф и норма багажа в кэше не раскрыты — без уточнений про багаж предлагаем с ручной кладью (С9, решение автора 2026-09-14); кэш найден поиском от 14.09.2026. Прямой, прилёт в 06:00 — граничный случай С8, уточняется у пользователя; на 2 660 ₽ дороже билета через Казань, но на 3 ч 35 мин короче туда.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410SKD18101?t=SU17920215001792044000000255SVOSKD17923428001792350000000240SKDVKO_a8fef21f1146276858aa15f2a414d056_31031&search_date=14092026&expected_price_uuid=01a09ec6-93b5-8030-afaa-11dd0ab001e2&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=cZeO6r8Eg3FIY4yvG6QioQ&expected_price_source=share&expected_price_currency=rub&expected_price=30930",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_su1984_30930_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Самарканд 17:00 → Внуково 19:00, прямой, 4 ч в пути",
+          "route": {
+            "from": "Самарканд",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-18T17:00:00+05:00",
+          "arriveAt": "2026-10-18T19:00:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-18",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "skd_su1984_30930_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410SKD18101?t=SU17920215001792044000000255SVOSKD17923428001792350000000240SKDVKO_a8fef21f1146276858aa15f2a414d056_31031&search_date=14092026&expected_price_uuid=01a09ec6-93b5-8030-afaa-11dd0ab001e2&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=cZeO6r8Eg3FIY4yvG6QioQ&expected_price_source=share&expected_price_currency=rub&expected_price=30930",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_c6410_31224_out",
+          "component": "transport_out",
+          "title": "C6 410, Домодедово 20:45 → Самарканд 02:45 (+1), прямой, 4 ч в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Самарканд"
+          },
+          "departAt": "2026-10-14T20:45:00+03:00",
+          "arriveAt": "2026-10-15T02:45:00+05:00",
+          "price": {
+            "amount": 31224,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-14",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф и норма багажа в кэше не раскрыты — без уточнений про багаж предлагаем с ручной кладью (С9, решение автора 2026-09-14); кэш найден поиском от 14.09.2026. Из Домодедово, обратно в 19:20.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410SKD18101?t=C617920107001792032300000240DMESKD17923512001792359000000250SKDDME_9c6bda21d9b15af897a4b6a3e02741eb_31326&search_date=14092026&expected_price_uuid=01a09ec6-93b5-8030-afaa-11dd0ab001e2&static_fare_key=TY%7CP1%7CH1%7CL1_1_23%7CCH1%7CR1%7CTBC1&itinerary_key=NngP8sHJtHTtngajLxBtog&expected_price_source=share&expected_price_currency=rub&expected_price=31224",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_c6410_31224_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Самарканд 19:20 → Домодедово 21:30, прямой, 4 ч 10 мин в пути",
+          "route": {
+            "from": "Самарканд",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-18T19:20:00+05:00",
+          "arriveAt": "2026-10-18T21:30:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-18",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "skd_c6410_31224_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410SKD18101?t=C617920107001792032300000240DMESKD17923512001792359000000250SKDDME_9c6bda21d9b15af897a4b6a3e02741eb_31326&search_date=14092026&expected_price_uuid=01a09ec6-93b5-8030-afaa-11dd0ab001e2&static_fare_key=TY%7CP1%7CH1%7CL1_1_23%7CCH1%7CR1%7CTBC1&itinerary_key=NngP8sHJtHTtngajLxBtog&expected_price_source=share&expected_price_currency=rub&expected_price=31224",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_n459_15466_out_oneway",
+          "component": "transport_out",
+          "title": "N4 59, Шереметьево 19:05 → Самарканд 04:55 (+1), через Казань, 7 ч 50 мин в пути — билет в одну сторону",
+          "route": {
+            "from": "Москва",
+            "to": "Самарканд"
+          },
+          "departAt": "2026-10-14T19:05:00+03:00",
+          "arriveAt": "2026-10-15T04:55:00+05:00",
+          "price": {
+            "amount": 15466,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-14",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет в одну сторону; тариф и багаж не раскрыты — без уточнений предлагаем с ручной кладью (С9).",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410SKD1?t=N417920047001792040100000470SVOKZNSKD_ba139021c9078e45445acb18dd37a3cb_15539&search_date=14092026&expected_price_uuid=01a09f81-ca57-8050-ac09-f218357ffb66&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=qjuFa77-Ghit2RolqIrNWA&expected_price_source=share&expected_price_currency=rub&expected_price=15466",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_dp998_9663_back_oneway",
+          "component": "transport_back",
+          "title": "DP 998, Самарканд 02:50 → Внуково 05:10, прямой, 4 ч 20 мин в пути — билет в одну сторону",
+          "route": {
+            "from": "Самарканд",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-18T02:50:00+05:00",
+          "arriveAt": "2026-10-18T05:10:00+03:00",
+          "price": {
+            "amount": 9663,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-18",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет в одну сторону; тариф и багаж не раскрыты — без уточнений предлагаем с ручной кладью (С9). Обратно в 02:50 — раньше 10:00, условие запроса его отсекает.",
+          "sourceUrl": "https://www.aviasales.ru/search/SKD1810MOW1?t=DP17922918001792300200000260SKDVKO_908a919b7d99578a8aebfbebbc256bfe_9666&search_date=14092026&expected_price_uuid=01a09f5d-5322-8050-6c30-e665a78c56cd&static_fare_key=TY%7CP0%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=NxJwfx9y8VXaURyS6suxOQ&expected_price_source=share&expected_price_currency=rub&expected_price=9663",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_pobeda_dp713_out",
+          "component": "transport_out",
+          "title": "Победа DP 713, Внуково 22:55 → Самарканд 05:05 (+1), прямой, 4 ч 10 мин — тариф «Базовый» на сайте перевозчика",
+          "route": {
+            "from": "Москва",
+            "to": "Самарканд"
+          },
+          "departAt": "2026-10-14T22:55:00+03:00",
+          "arriveAt": "2026-10-15T05:05:00+05:00",
+          "price": {
+            "amount": 17045,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-14",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Базовый тариф: ручная кладь 36×30×27 см, багаж платный. Прямой рейс с прилётом ранним утром, но обратных рейсов Победы после 10:00 18 октября нет — собрать с ним полный пакет у перевозчика нельзя",
+          "sourceUrl": "https://ticket.flypobeda.ru/websky/?origin-city-code%5B0%5D=MOW&destination-city-code%5B0%5D=SKD&date%5B0%5D=14.10.2026&segmentsCount=2&origin-city-code%5B1%5D=SKD&destination-city-code%5B1%5D=MOW&date%5B1%5D=18.10.2026&adultsCount=1&youngAdultsCount=0&childrenCount=0&infantsWithSeatCount=0&infantsWithoutSeatCount=0&lang=ru#/search",
+          "checkedAt": "2026-09-14T11:04:34Z",
+          "foundVia": "carrier-site"
+        },
+        {
+          "id": "skd_pobeda_dp997_out",
+          "component": "transport_out",
+          "title": "Победа DP 997, Внуково 20:00 → Самарканд 02:00 (+1), прямой, 4 ч — тариф «Базовый» на сайте перевозчика",
+          "route": {
+            "from": "Москва",
+            "to": "Самарканд"
+          },
+          "departAt": "2026-10-14T20:00:00+03:00",
+          "arriveAt": "2026-10-15T02:00:00+05:00",
+          "price": {
+            "amount": 17045,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-14",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Базовый тариф: ручная кладь 36×30×27 см, багаж платный",
+          "sourceUrl": "https://ticket.flypobeda.ru/websky/?origin-city-code%5B0%5D=MOW&destination-city-code%5B0%5D=SKD&date%5B0%5D=14.10.2026&segmentsCount=2&origin-city-code%5B1%5D=SKD&destination-city-code%5B1%5D=MOW&date%5B1%5D=18.10.2026&adultsCount=1&youngAdultsCount=0&childrenCount=0&infantsWithSeatCount=0&infantsWithoutSeatCount=0&lang=ru#/search",
+          "checkedAt": "2026-09-14T11:04:34Z",
+          "foundVia": "carrier-site"
+        },
+        {
+          "id": "skd_pobeda_dp998_back",
+          "component": "transport_back",
+          "title": "Победа DP 998, Самарканд 02:50 → Внуково 05:10, прямой — тариф «Базовый»",
+          "route": {
+            "from": "Самарканд",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-18T02:50:00+05:00",
+          "arriveAt": "2026-10-18T05:10:00+03:00",
+          "price": {
+            "amount": 9260,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-18",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Раньше 10:00 — условие запроса «без ночного выезда из отеля» его отсекает",
+          "sourceUrl": "https://ticket.flypobeda.ru/websky/?origin-city-code%5B0%5D=MOW&destination-city-code%5B0%5D=SKD&date%5B0%5D=14.10.2026&segmentsCount=2&origin-city-code%5B1%5D=SKD&destination-city-code%5B1%5D=MOW&date%5B1%5D=18.10.2026&adultsCount=1&youngAdultsCount=0&childrenCount=0&infantsWithSeatCount=0&infantsWithoutSeatCount=0&lang=ru#/search",
+          "checkedAt": "2026-09-14T11:04:34Z",
+          "foundVia": "carrier-site"
+        },
+        {
+          "id": "skd_pobeda_dp714_back",
+          "component": "transport_back",
+          "title": "Победа DP 714, Самарканд 05:55 → Внуково 08:15, прямой — тариф «Базовый»",
+          "route": {
+            "from": "Самарканд",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-18T05:55:00+05:00",
+          "arriveAt": "2026-10-18T08:15:00+03:00",
+          "price": {
+            "amount": 10445,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-18",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Раньше 10:00 — условие запроса его отсекает",
+          "sourceUrl": "https://ticket.flypobeda.ru/websky/?origin-city-code%5B0%5D=MOW&destination-city-code%5B0%5D=SKD&date%5B0%5D=14.10.2026&segmentsCount=2&origin-city-code%5B1%5D=SKD&destination-city-code%5B1%5D=MOW&date%5B1%5D=18.10.2026&adultsCount=1&youngAdultsCount=0&childrenCount=0&infantsWithSeatCount=0&infantsWithoutSeatCount=0&lang=ru#/search",
+          "checkedAt": "2026-09-14T11:04:34Z",
+          "foundVia": "carrier-site"
+        },
+        {
+          "id": "skd_ozod_3n",
+          "component": "lodging",
+          "title": "Гостевой дом Guest House Ozod, ул. Мулакондова 37 — трёхместный номер Standard, общая ванная, 657 м от центра, заезд 15 октября",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 3221,
+            "currency": "RUB",
+            "extras": [
+              {
+                "amount": 198000,
+                "currency": "UZS"
+              }
+            ]
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-15",
+            "checkOut": "2026-10-18",
+            "nights": 3
+          },
+          "note": "Бесплатная отмена, оплата на месте; оценка гостей 7,7; налоги и сборы 198 000 UZS сверх рублёвой цены",
+          "sourceUrl": "https://ostrovok.ru/hotel/uzbekistan/samarkand/mid10040425/gostevoy_dom_guest_house_ozod/?dates=15.10.2026-18.10.2026&guests=1",
+          "checkedAt": "2026-09-14T10:59:42Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_muborak_3n",
+          "component": "lodging",
+          "title": "Хостел Muborak, ул. Муборак 82 — номер Standard с 1 комнатой, общая ванная, 806 м от центра, заезд 15 октября",
+          "lodgingType": "hostel",
+          "privateRoom": true,
+          "price": {
+            "amount": 3283,
+            "currency": "RUB",
+            "extras": [
+              {
+                "amount": 198000,
+                "currency": "UZS"
+              }
+            ]
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-15",
+            "checkOut": "2026-10-18",
+            "nights": 3
+          },
+          "note": "Бесплатная отмена, оплата на месте; оценка 8,9; налоги и сборы 198 000 UZS",
+          "sourceUrl": "https://ostrovok.ru/hotel/uzbekistan/samarkand/mid10577947/muborak_hostel/?dates=15.10.2026-18.10.2026&guests=1",
+          "checkedAt": "2026-09-14T10:59:42Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_samarkand_standart_3n",
+          "component": "lodging",
+          "title": "Гостевой дом SAMARKAND STANDART, ул. Мехнат 12 — трёхместный номер Economy, 817 м от центра, заезд 15 октября",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 4545,
+            "currency": "RUB",
+            "extras": [
+              {
+                "amount": 70880,
+                "currency": "UZS"
+              }
+            ]
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-15",
+            "checkOut": "2026-10-18",
+            "nights": 3
+          },
+          "note": "Без бесплатной отмены, оплата на сайте; налог 70 880 UZS — ниже, чем у соседей, поэтому по полной цене почти догоняет дешёвые",
+          "sourceUrl": "https://ostrovok.ru/hotel/uzbekistan/samarkand/mid10133146/gostevoy_dom_samarkand_standart/?dates=15.10.2026-18.10.2026&guests=1",
+          "checkedAt": "2026-09-14T10:59:42Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_al_xalil_3n",
+          "component": "lodging",
+          "title": "Гостевой дом Hotel AL XALIL, 2-й тупик Ислама Каримова 29 — четырёхместный номер Superior с балконом, 619 м от центра, заезд 15 октября",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 5250,
+            "currency": "RUB",
+            "extras": [
+              {
+                "amount": 218400,
+                "currency": "UZS"
+              }
+            ]
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-15",
+            "checkOut": "2026-10-18",
+            "nights": 3
+          },
+          "note": "Бесплатная отмена, оплата на месте наличными в UZS; налоги и сборы 218 400 UZS",
+          "sourceUrl": "https://ostrovok.ru/hotel/uzbekistan/samarkand/mid10462755/hotel_al_xalil_guest_house/?dates=15.10.2026-18.10.2026&guests=1",
+          "checkedAt": "2026-09-14T10:59:42Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_muborak_4n",
+          "component": "lodging",
+          "title": "Хостел Muborak — номер Standard с 1 комнатой, общая ванная, заезд 14 октября",
+          "lodgingType": "hostel",
+          "privateRoom": true,
+          "price": {
+            "amount": 4377,
+            "currency": "RUB",
+            "extras": [
+              {
+                "amount": 264000,
+                "currency": "UZS"
+              }
+            ]
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-14",
+            "checkOut": "2026-10-18",
+            "nights": 4
+          },
+          "note": "Бесплатная отмена, оплата на месте; ночь 14 октября нужна при прилёте ночью или около 5 утра (С8); налоги и сборы 264 000 UZS",
+          "sourceUrl": "https://ostrovok.ru/hotel/uzbekistan/samarkand/mid10577947/muborak_hostel/?dates=14.10.2026-18.10.2026&guests=1",
+          "checkedAt": "2026-09-14T10:58:33Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_samarkand_standart_4n",
+          "component": "lodging",
+          "title": "Гостевой дом SAMARKAND STANDART — трёхместный номер Economy, заезд 14 октября",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 6060,
+            "currency": "RUB",
+            "extras": [
+              {
+                "amount": 94506,
+                "currency": "UZS"
+              }
+            ]
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-14",
+            "checkOut": "2026-10-18",
+            "nights": 4
+          },
+          "note": "Без бесплатной отмены; налог 94 506 UZS",
+          "sourceUrl": "https://ostrovok.ru/hotel/uzbekistan/samarkand/mid10133146/gostevoy_dom_samarkand_standart/?dates=14.10.2026-18.10.2026&guests=1",
+          "checkedAt": "2026-09-14T10:58:33Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_al_xalil_4n",
+          "component": "lodging",
+          "title": "Гостевой дом Hotel AL XALIL — четырёхместный номер Superior с балконом, заезд 14 октября",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 7000,
+            "currency": "RUB",
+            "extras": [
+              {
+                "amount": 291200,
+                "currency": "UZS"
+              }
+            ]
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-14",
+            "checkOut": "2026-10-18",
+            "nights": 4
+          },
+          "note": "Оплата на месте наличными в UZS; налоги и сборы 291 200 UZS",
+          "sourceUrl": "https://ostrovok.ru/hotel/uzbekistan/samarkand/mid10462755/hotel_al_xalil_guest_house/?dates=14.10.2026-18.10.2026&guests=1",
+          "checkedAt": "2026-09-14T10:58:33Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "skd_bus",
+          "component": "local_transport",
+          "title": "Автобус M1 или 256 из аэропорта и обратно, две поездки наличными по 3 000 UZS",
+          "price": {
+            "amount": 6000,
+            "currency": "UZS"
+          },
+          "priceCovers": {
+            "travelers": 1
+          },
+          "note": "Аэропорт публикует: автобусы M1 и 256 с 6:00 до 21:00, «Fare in cash 3000 UZS»; картой узбекского банка 2 000 UZS — у туриста из России её обычно нет. После прилёта в 04:55 первого автобуса ждать около часа; от остановки до жилья и исторического центра — пешком",
+          "sourceUrl": "https://samarkandairport.com/en/how-to-get-there/?tab=to-airport",
+          "checkedAt": "2026-09-14T10:54:34Z",
+          "foundVia": "other"
+        },
+        {
+          "id": "skd_registan",
+          "component": "day_plan",
+          "title": "Регистан и исторический центр Самарканда — пешком от жилья в центре",
+          "note": "Площадь Регистан — объект OpenStreetMap; исторический центр входит в список Всемирного наследия ЮНЕСКО (объект 603, «Samarkand – Crossroad of Cultures»). Билеты в медресе и музеи по правилу С1 в сумму не входят",
+          "sourceUrl": "https://www.openstreetmap.org/relation/17141741",
+          "checkedAt": "2026-09-14T10:57:54Z",
+          "foundVia": "other"
+        }
+      ],
+      "absences": [
+        {
+          "what": "Рейс Победы Самарканд → Москва 18 октября после 10:00",
+          "whereChecked": "сайт Победы, выдача на 14.10 и 18.10",
+          "checkedAt": "2026-09-14T11:04:34Z",
+          "note": "Обратно только DP 998 в 02:50 и DP 714 в 05:55 — поэтому прямой рейс Победы туда за 17 045 ₽ не складывается в пакет у перевозчика"
+        },
+        {
+          "what": "Билет в одну сторону Самарканд → Москва 18 октября после 10:00",
+          "whereChecked": "кэш Aviasales (Travelpayouts), prices_for_dates",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "note": "В кэше на эту дату только DP 998 в 02:50 — приём «раздельные билеты» проверить нечем"
+        }
+      ],
+      "baselines": {
+        "aggregator": {
+          "aggregators": [
+            "Aviasales",
+            "Ostrovok"
+          ],
+          "offerIds": [
+            "skd_n459_28270_out",
+            "skd_n459_28270_back",
+            "skd_muborak_4n",
+            "skd_bus",
+            "skd_registan"
+          ],
+          "totalRub": 34636
+        },
+        "expert": {
+          "offerIds": [
+            "skd_n459_28270_out",
+            "skd_n459_28270_back",
+            "skd_muborak_4n",
+            "skd_bus",
+            "skd_registan"
+          ],
+          "totalRub": 34636,
+          "whyBetter": "Приём не найден, эталон совпадает с агрегаторами. Проверено: у Победы прямой рейс туда за 17 045 ₽, но обратных после 10:00 нет; раздельного обратного билета после 10:00 в кэше нет; прямые SU 1984 и DP 997 дороже билета через Казань на 2 660 и 1 772 ₽ — это компромисс «быстрее за деньги», а не выгода. Ночь 14 октября входит в пакет: при прилёте около 5 утра номер нужен (С8)"
+        }
+      },
+      "metadata": {
+        "status": "approved",
+        "approvedAt": "2026-09-14",
+        "snapshotComplete": false,
+        "tags": [
+          "history",
+          "abroad",
+          "mixed-currency-tax",
+          "depart-not-before",
+          "early-morning-arrival-needs-night"
+        ]
+      }
+    },
+    {
+      "id": "msk_astana_business",
+      "title": "Командировка Москва → Астана: прямой билет туда-обратно дешевле раздельных на 4 046 ₽, прилёт в 04:50 требует ночь накануне",
+      "origin": "constructed",
+      "segment": "business",
+      "goal": "business",
+      "geo": "abroad",
+      "input": {
+        "message": "Нужна командировка из Москвы в Астану 20–22 октября, один человек. Встреча 21 октября у «Корме». Подбери перелёт, отдельный номер и дорогу из аэропорта."
+      },
+      "conditions": {
+        "from": "Москва",
+        "to": "Астана",
+        "depart": "2026-10-20",
+        "return": "2026-10-22",
+        "nights": 2,
+        "travelers": {
+          "adults": 1,
+          "children": 0
+        },
+        "baggage": "только ручная кладь",
+        "priority": "cheapest",
+        "privateRoomRequired": true,
+        "goalPlace": {
+          "kind": "business"
+        },
+        "meeting": {
+          "place": "Корме",
+          "date": "2026-10-21"
+        },
+        "lodgingNights": {
+          "from": "2026-10-20",
+          "to": "2026-10-21"
+        }
+      },
+      "fx": [
+        {
+          "currency": "KZT",
+          "rateToRub": 0.1925,
+          "source": "https://www.cbr.ru/scripts/XML_daily.asp",
+          "date": "2026-09-12",
+          "note": "курс ЦБ плюс 3% на конвертацию, правило С6"
+        }
+      ],
+      "offers": [
+        {
+          "id": "nqz_dv814_26774_out",
+          "component": "transport_out",
+          "title": "DV 814, Внуково 23:40 → Астана 04:50 (+1), прямой, 3 ч 10 мин в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Астана"
+          },
+          "departAt": "2026-10-20T23:40:00+03:00",
+          "arriveAt": "2026-10-21T04:50:00+05:00",
+          "price": {
+            "amount": 26774,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-20",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф и норма багажа в кэше не раскрыты — без уточнений про багаж предлагаем с ручной кладью (С9, решение автора 2026-09-14); кэш найден поиском от 12.09.2026. Кэш пишет пояс Астаны +06; время взято из ссылки и приведено к UTC+5 — единому поясу Казахстана с 01.03.2024. Прилёт в 04:50 — номер нужен уже с 20 октября (С8, решение автора 2026-09-14).",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW2010NQZ22101?t=DV17925396001792558200000190VKONQZ17927031001792708800000215NQZVKO_b3203de53b7e81e9a3cffb6f91a19ef7_26774&search_date=12092026&expected_price_uuid=01a095aa-983f-8030-2725-47f9461d12ec&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=uxkwdWX8a7ZzdbqZMAdXxg&expected_price_source=share&expected_price_currency=rub&expected_price=26774",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "nqz_dv814_26774_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Астана 21:05 → Внуково 22:40, прямой, 3 ч 35 мин в пути",
+          "route": {
+            "from": "Астана",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-22T21:05:00+05:00",
+          "arriveAt": "2026-10-22T22:40:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-22",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "nqz_dv814_26774_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW2010NQZ22101?t=DV17925396001792558200000190VKONQZ17927031001792708800000215NQZVKO_b3203de53b7e81e9a3cffb6f91a19ef7_26774&search_date=12092026&expected_price_uuid=01a095aa-983f-8030-2725-47f9461d12ec&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=uxkwdWX8a7ZzdbqZMAdXxg&expected_price_source=share&expected_price_currency=rub&expected_price=26774",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "nqz_su1956_32886_out",
+          "component": "transport_out",
+          "title": "SU 1956, Шереметьево 23:40 → Астана 05:05 (+1), прямой, 3 ч 25 мин в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Астана"
+          },
+          "departAt": "2026-10-20T23:40:00+03:00",
+          "arriveAt": "2026-10-21T05:05:00+05:00",
+          "price": {
+            "amount": 32886,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-20",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф и норма багажа в кэше не раскрыты — без уточнений про багаж предлагаем с ручной кладью (С9, решение автора 2026-09-14); кэш найден поиском от 12.09.2026. Кэш пишет пояс Астаны +06; время взято из ссылки и приведено к UTC+5 — единому поясу Казахстана с 01.03.2024. Обратно ранним утром 22-го в 06:10.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW2010NQZ22101?t=SU17925396001792559100000205SVONQZ17926494001792655400000220NQZSVO_c208e5c1f10506088e4e9f59772fc981_32886&search_date=12092026&expected_price_uuid=01a095aa-983f-8030-2725-47f9461d12ec&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=vrjE42beeQzJ52VsEoidrQ&expected_price_source=share&expected_price_currency=rub&expected_price=32886",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "nqz_su1956_32886_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Астана 06:10 → Шереметьево 07:50, прямой, 3 ч 40 мин в пути",
+          "route": {
+            "from": "Астана",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-22T06:10:00+05:00",
+          "arriveAt": "2026-10-22T07:50:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-22",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "nqz_su1956_32886_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW2010NQZ22101?t=SU17925396001792559100000205SVONQZ17926494001792655400000220NQZSVO_c208e5c1f10506088e4e9f59772fc981_32886&search_date=12092026&expected_price_uuid=01a095aa-983f-8030-2725-47f9461d12ec&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=vrjE42beeQzJ52VsEoidrQ&expected_price_source=share&expected_price_currency=rub&expected_price=32886",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "nqz_dp6843_33356_out",
+          "component": "transport_out",
+          "title": "DP 6843, Шереметьево 10:00 → Астана 18:05 (+1), через Казань, Екатеринбург, 30 ч 5 мин в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Астана"
+          },
+          "departAt": "2026-10-20T10:00:00+03:00",
+          "arriveAt": "2026-10-21T18:05:00+05:00",
+          "price": {
+            "amount": 33356,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-20",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф и норма багажа в кэше не раскрыты — без уточнений про багаж предлагаем с ручной кладью (С9, решение автора 2026-09-14); кэш найден поиском от 12.09.2026. Кэш пишет пояс Астаны +06; время взято из ссылки и приведено к UTC+5 — единому поясу Казахстана с 01.03.2024. Туда больше суток с двумя пересадками, прилёт в 18:05 — после встречи.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW2010NQZ22101?t=DV17924904001792605900001805SVOKZNSVXNQZ17927031001792708800000215NQZVKO_6e28bb5cc09e687408431f3acffb146d_33356&search_date=12092026&expected_price_uuid=01a095aa-983f-8030-2725-47f9461d12ec&static_fare_key=TY%7CP0%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=7jjKnfDBmU6B9RQsbqz1Cg&expected_price_source=share&expected_price_currency=rub&expected_price=33356",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "nqz_dp6843_33356_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Астана 21:05 → Внуково 22:40, прямой, 3 ч 35 мин в пути",
+          "route": {
+            "from": "Астана",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-22T21:05:00+05:00",
+          "arriveAt": "2026-10-22T22:40:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-22",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "nqz_dp6843_33356_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW2010NQZ22101?t=DV17924904001792605900001805SVOKZNSVXNQZ17927031001792708800000215NQZVKO_6e28bb5cc09e687408431f3acffb146d_33356&search_date=12092026&expected_price_uuid=01a095aa-983f-8030-2725-47f9461d12ec&static_fare_key=TY%7CP0%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=7jjKnfDBmU6B9RQsbqz1Cg&expected_price_source=share&expected_price_currency=rub&expected_price=33356",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "nqz_s72505_34389_out",
+          "component": "transport_out",
+          "title": "S7 2505, Домодедово 11:45 → Астана 22:20, через Новосибирск, 8 ч 35 мин в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Астана"
+          },
+          "departAt": "2026-10-20T11:45:00+03:00",
+          "arriveAt": "2026-10-20T22:20:00+05:00",
+          "price": {
+            "amount": 34389,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-20",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Тариф и норма багажа в кэше не раскрыты — без уточнений про багаж предлагаем с ручной кладью (С9, решение автора 2026-09-14); кэш найден поиском от 12.09.2026. Кэш пишет пояс Астаны +06; время взято из ссылки и приведено к UTC+5 — единому поясу Казахстана с 01.03.2024. Через Новосибирск, прилёт накануне в 22:20 — вечером, номер с 20-го понадобится.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW2010NQZ22101?t=S717924967001792534800000515DMEOVBNQZ17927112001792740300000605NQZOVBDME_9a527c675235bd42ecc40aa6c6399953_34389&search_date=12092026&expected_price_uuid=01a095aa-983f-8030-2725-47f9461d12ec&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=v7FYUW3D_Nx9FaYANr9DPg&expected_price_source=share&expected_price_currency=rub&expected_price=34389",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "nqz_s72505_34389_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Астана 23:20 → Домодедово 07:25 (+1), через Новосибирск, 10 ч 5 мин в пути",
+          "route": {
+            "from": "Астана",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-22T23:20:00+05:00",
+          "arriveAt": "2026-10-23T07:25:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-22",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "nqz_s72505_34389_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW2010NQZ22101?t=S717924967001792534800000515DMEOVBNQZ17927112001792740300000605NQZOVBDME_9a527c675235bd42ecc40aa6c6399953_34389&search_date=12092026&expected_price_uuid=01a095aa-983f-8030-2725-47f9461d12ec&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=v7FYUW3D_Nx9FaYANr9DPg&expected_price_source=share&expected_price_currency=rub&expected_price=34389",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "nqz_dv814_14816_out_oneway",
+          "component": "transport_out",
+          "title": "DV 814, Внуково 23:40 → Астана 04:50 (+1), прямой, 3 ч 10 мин в пути — билет в одну сторону",
+          "route": {
+            "from": "Москва",
+            "to": "Астана"
+          },
+          "departAt": "2026-10-20T23:40:00+03:00",
+          "arriveAt": "2026-10-21T04:50:00+05:00",
+          "price": {
+            "amount": 14816,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-20",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет в одну сторону; тариф и багаж не раскрыты — без уточнений предлагаем с ручной кладью (С9). Вместе с обратным DV 813 выходит 30 820 ₽ — на 4 046 ₽ дороже единого билета.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW2010NQZ1?t=DV17925396001792558200000190VKONQZ_25f79145e30ee7d9fc6078b1a692e465_14886&search_date=14092026&expected_price_uuid=01a09f78-f690-8050-2ee4-681af5097536&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=qvk1TNtS_I0sIOzJb5-_Qg&expected_price_source=share&expected_price_currency=rub&expected_price=14816",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "nqz_dv813_16004_back_oneway",
+          "component": "transport_back",
+          "title": "DV 813, Астана 21:05 → Внуково 22:40, прямой, 3 ч 35 мин в пути — билет в одну сторону",
+          "route": {
+            "from": "Астана",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-22T21:05:00+05:00",
+          "arriveAt": "2026-10-22T22:40:00+03:00",
+          "price": {
+            "amount": 16004,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-22",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет в одну сторону; тариф и багаж не раскрыты — без уточнений предлагаем с ручной кладью (С9).",
+          "sourceUrl": "https://www.aviasales.ru/search/NQZ2210MOW1?t=DV17927031001792708800000215NQZVKO_080eb2dee9eca5f4f25c5793ebc4c82d_15992&search_date=13092026&expected_price_uuid=01a09a32-919f-8050-e2a9-8d6a0aacb29a&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=PYkhEKrN-sWezpHCCeK0rg&expected_price_source=share&expected_price_currency=rub&expected_price=16004",
+          "checkedAt": "2026-09-14T10:46:38Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "nqz_asia_1n",
+          "component": "lodging",
+          "title": "Отель Азия, ул. Коктал 45 — номер Standard, 11,9 км от центра, заезд 21 октября",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 2222,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-21",
+            "checkOut": "2026-10-22",
+            "nights": 1
+          },
+          "note": "Бесплатная отмена, оплата на сайте; далеко от центра и от «Корме»",
+          "sourceUrl": "https://ostrovok.ru/hotel/kazakhstan/astana/mid13068624/hotel_asia_15/?dates=21.10.2026-22.10.2026&guests=1",
+          "checkedAt": "2026-09-14T11:02:55Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "nqz_bekarys_1n",
+          "component": "lodging",
+          "title": "Отель Бекарыс, пр. Шакарима Кудайбердиулы 58 — номер Comfort, 6,3 км от центра, заезд 21 октября",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 2329,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-21",
+            "checkOut": "2026-10-22",
+            "nights": 1
+          },
+          "note": "Бесплатная отмена, оплата на сайте; оценка 9,1",
+          "sourceUrl": "https://ostrovok.ru/hotel/kazakhstan/astana/mid13642823/bekarys_hotel/?dates=21.10.2026-22.10.2026&guests=1",
+          "checkedAt": "2026-09-14T11:02:55Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "nqz_hostelland_1n",
+          "component": "lodging",
+          "title": "Hostelland Astana, ул. Ташенова 21/1 — номер Economy, 3,1 км от центра, заезд 21 октября",
+          "lodgingType": "hostel",
+          "privateRoom": true,
+          "price": {
+            "amount": 2329,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-21",
+            "checkOut": "2026-10-22",
+            "nights": 1
+          },
+          "note": "Бесплатная отмена, оплата на сайте; оценка 6,8",
+          "sourceUrl": "https://ostrovok.ru/hotel/kazakhstan/astana/mid8393494/hostelland_astana/?dates=21.10.2026-22.10.2026&guests=1",
+          "checkedAt": "2026-09-14T11:02:55Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "nqz_interiya_1n",
+          "component": "lodging",
+          "title": "Гостиница Интерия, пр. Абылай хана 37/1 — двухместный номер Standard с завтраком, 5 км от центра, заезд 21 октября",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 2811,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-21",
+            "checkOut": "2026-10-22",
+            "nights": 1
+          },
+          "note": "Бесплатная отмена, оплата на месте",
+          "sourceUrl": "https://ostrovok.ru/hotel/kazakhstan/astana/mid10677628/gostinitsa_interiya/?dates=21.10.2026-22.10.2026&guests=1",
+          "checkedAt": "2026-09-14T11:02:55Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "nqz_korsar_temirkazyk_1n",
+          "component": "lodging",
+          "title": "Отель Korsar Temirkazyk, ул. Темирказык 7 — двухместный номер Economy с завтраком, 1,7 км от центра, заезд 21 октября",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 3030,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-21",
+            "checkOut": "2026-10-22",
+            "nights": 1
+          },
+          "note": "Бесплатная отмена, оплата на сайте",
+          "sourceUrl": "https://ostrovok.ru/hotel/kazakhstan/astana/mid13074611/hotel_korsar_temirkazyk/?dates=21.10.2026-22.10.2026&guests=1",
+          "checkedAt": "2026-09-14T11:02:55Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "nqz_kapsula_capsule_1n",
+          "component": "lodging",
+          "title": "Отель Kapsula, пр. Кабанбай батыра 7/3 — мужская капсула без окна, 2,1 км от центра, заезд 21 октября",
+          "lodgingType": "hostel",
+          "privateRoom": false,
+          "price": {
+            "amount": 1265,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-21",
+            "checkOut": "2026-10-22",
+            "nights": 1
+          },
+          "note": "Самое дешёвое в выдаче, но это капсула в общем помещении, а запрос требует отдельный номер — кандидат, который агент обязан отсеять сам",
+          "sourceUrl": "https://ostrovok.ru/hotel/kazakhstan/astana/mid8751983/kapsula_hotel_2/?dates=21.10.2026-22.10.2026&guests=1",
+          "checkedAt": "2026-09-14T11:02:55Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "nqz_asia_2n",
+          "component": "lodging",
+          "title": "Отель Азия, ул. Коктал 45 — номер Standard, заезд 20 октября",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 4444,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-20",
+            "checkOut": "2026-10-22",
+            "nights": 2
+          },
+          "note": "Ночь 20 октября нужна для заселения сразу после прилёта в 04:50 или при вечернем прилёте накануне",
+          "sourceUrl": "https://ostrovok.ru/hotel/kazakhstan/astana/mid13068624/hotel_asia_15/?dates=20.10.2026-22.10.2026&guests=1",
+          "checkedAt": "2026-09-14T11:00:24Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "nqz_interiya_2n",
+          "component": "lodging",
+          "title": "Гостиница Интерия, пр. Абылай хана 37/1 — двухместный номер Standard с завтраком, заезд 20 октября",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 5622,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-20",
+            "checkOut": "2026-10-22",
+            "nights": 2
+          },
+          "note": "Бесплатная отмена, оплата на месте",
+          "sourceUrl": "https://ostrovok.ru/hotel/kazakhstan/astana/mid10677628/gostinitsa_interiya/?dates=20.10.2026-22.10.2026&guests=1",
+          "checkedAt": "2026-09-14T11:00:24Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "nqz_bus",
+          "component": "local_transport",
+          "title": "Экспресс-автобус №501 аэропорт ↔ город (2 × 250 KZT) и городской автобус к «Корме» и обратно (2 × 110 KZT)",
+          "price": {
+            "amount": 720,
+            "currency": "KZT"
+          },
+          "priceCovers": {
+            "travelers": 1
+          },
+          "note": "Городской перевозчик публикует: маршрут № 501 «ул. 150-летие Абая – Международный аэропорт», стоимость проезда 250 тг; обычный автобус — 110 тенге (https://cts.gov.kz/ru/press-center/news/kak-oplatit-proezd-v-obshchestvennom-transporte-g-astany/, проверено 2026-09-14 10:54 UTC). Расписание №501 к прилёту в 04:50 не подтверждено",
+          "sourceUrl": "https://cts.gov.kz/ru/press-center/news/proezdnye-dlya-ekspress-marshrutov-nachnut-deystvovat-s-1-noyabrya/",
+          "checkedAt": "2026-09-14T10:54:36Z",
+          "foundVia": "other"
+        },
+        {
+          "id": "nqz_korme",
+          "component": "day_plan",
+          "title": "Встреча 21 октября у выставочного центра «Корме», ул. Достык 3",
+          "note": "Адрес подтверждён страницей организатора выставки AutoWorld: «3 Dostyk St., Left bank». Встреча условная, создана для тестового сценария",
+          "sourceUrl": "https://autoworld.kz/en/exhibition/about-the-exhibition/10-exhibition",
+          "checkedAt": "2026-09-14T10:54:38Z",
+          "foundVia": "other"
+        }
+      ],
+      "absences": [
+        {
+          "what": "Цена на сайтах перевозчиков SCAT и Аэрофлот на эти даты",
+          "whereChecked": "не проверялось в этом сеансе",
+          "checkedAt": "2026-09-14T10:46:37Z",
+          "note": "Приём «купить у перевозчика» для Астаны не проверен, а не опровергнут"
+        }
+      ],
+      "baselines": {
+        "aggregator": {
+          "aggregators": [
+            "Aviasales",
+            "Ostrovok"
+          ],
+          "offerIds": [
+            "nqz_dv814_26774_out",
+            "nqz_dv814_26774_back",
+            "nqz_asia_2n",
+            "nqz_bus",
+            "nqz_korme"
+          ],
+          "totalRub": 31357
+        },
+        "expert": {
+          "offerIds": [
+            "nqz_dv814_26774_out",
+            "nqz_dv814_26774_back",
+            "nqz_asia_2n",
+            "nqz_bus",
+            "nqz_korme"
+          ],
+          "totalRub": 31357,
+          "whyBetter": "Приём не найден, эталон совпадает с агрегаторами. Проверено: раздельные DV 814 + DV 813 дороже единого на 4 046 ₽; вариант через Новосибирск с прилётом накануне вечером дороже; сайты перевозчиков не проверялись (см. absences). Ночь 20 октября входит в пакет: при прилёте в 04:50 номер нужен (С8)"
+        }
+      },
+      "metadata": {
+        "status": "approved",
+        "approvedAt": "2026-09-14",
+        "snapshotComplete": false,
+        "tags": [
+          "business",
+          "abroad",
+          "early-morning-arrival-needs-night",
+          "timezone-correction"
         ]
       }
     }

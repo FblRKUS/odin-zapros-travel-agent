@@ -24,6 +24,7 @@ import {
   validateToolArgs,
   compactHistory,
 } from "./agent.mjs";
+import { ASK_USER_GUARD } from "./agent.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const referencePath = join(here, "..", "scenarios", "reference-v1.json");
@@ -142,8 +143,8 @@ await test("pricePackageTool: эталон «эксперт» на реальн�
   const r = pricePackageTool(snapshot, { offerIds });
   assert.equal(r.status, "ok");
   assert.equal(r.totalRub, totalRub);
-  assert.equal(r.breakdown.length, 4); // day_plan meetings_ekb_city без price — не в breakdown и не в reference
-  assert.deepEqual(r.reference, []);
+  assert.equal(r.breakdown.length, 4); // day_plan meetings_ekb_city — отдельно от бюджета
+  assert.deepEqual(r.reference.map((e) => [e.offerId, e.rub]), [["meetings_ekb_city", null]]);
   assert.deepEqual(r.problems, []);
   assert.equal(r.summary, `Пакет: ${totalRub} ₽ (4 позиций)`);
   assert.match(r.next, /С1/);
@@ -337,11 +338,20 @@ await test("nearbyDatesTool: невалидный lodgingOfferId — валов�
 
 // ==================== 2. Форма схем инструментов ====================
 
-await test("TOOLS: шесть инструментов с ожидаемыми именами", () => {
-  assert.equal(TOOLS.length, 6);
+await test("TOOLS: восемь инструментов с ожидаемыми именами", () => {
+  assert.equal(TOOLS.length, 8);
   assert.deepEqual(
     TOOLS.map((t) => t.function.name).sort(),
-    ["ask_user", "departure_board", "nearby_dates", "price_package", "route_cost", "search_offers"].sort(),
+    [
+      "ask_user",
+      "compare_packages",
+      "departure_board",
+      "find_places",
+      "nearby_dates",
+      "price_package",
+      "route_cost",
+      "search_offers",
+    ].sort(),
   );
 });
 
@@ -374,7 +384,9 @@ await test("runTurn: инструмент вызывается, его резу�
   assert.ok(secondCallToolMsg, "второй вызов модели должен видеть результат инструмента в истории");
   const toolResult = JSON.parse(secondCallToolMsg.content);
   assert.equal(toolResult.status, "ok");
-  assert.equal(toolResult.offers[0].id, "tea_rose_hotel");
+  // Порядок предложений в снимке зависит от того, сколько сценариев собрано, поэтому проверяем
+  // присутствие известного жилья, а не его место в списке (на добавлении сценариев это ломалось).
+  assert.ok(toolResult.offers.some((o) => o.id === "tea_rose_hotel"), "в выдаче должен быть известный отель снимка");
 
   assert.equal(r.reply, "Нашёл отель Чайная роза.");
   assert.deepEqual(r.problems, []);
@@ -489,24 +501,29 @@ await test("runTurn: ask_user завершает ход сразу после в
   assert.equal(r.history.length, 4); // user, assistant(tool_calls x2), tool, tool
 });
 
-await test("runTurn: лимит трёх уточнений за диалог соблюдается — 4-й ask_user отклоняется кодом, а не только промптом", async () => {
+await test("runTurn: «не больше трёх уточнений» — цель прогона, а не запрет: 4-й вопрос проходит, сверх защиты — отклоняется", async () => {
+  // Решение автора 2026-09-14: жёсткий запрет на четвёртый вопрос заставлял агента угадывать там, где по правилам
+  // вопросов нужно больше. Цель «≤ 3» мерит scenarios/eval.mjs, в агенте осталась только защита от зацикливания.
   const priorAsk = (n) => ({
     role: "tool",
     tool_call_id: `seed_${n}`,
     name: "ask_user",
     content: JSON.stringify({ status: "ok", summary: "Уточняющий вопрос задан пользователю", next: "…", question: `вопрос ${n}`, options: ["a", "b"] }),
   });
-  const seededHistory = [priorAsk(1), priorAsk(2), priorAsk(3)];
+  const seeded = (count) => Array.from({ length: count }, (_, i) => priorAsk(i + 1));
 
-  const { chat } = makeScriptedChat([
+  const fourth = makeScriptedChat([{ toolCalls: [{ name: "ask_user", args: { question: "Из какого города вылет?", options: ["Москва", "Казань"] } }] }]);
+  const allowed = await runTurn({ userText: "продолжим", history: seeded(3), snapshot, chat: fourth.chat });
+  assert.equal(allowed.events.find((e) => e.type === "tool" && e.name === "ask_user").status, "ok", "четвёртый вопрос больше не запрещён");
+
+  const overGuard = makeScriptedChat([
     { toolCalls: [{ name: "ask_user", args: { question: "Ещё один вопрос?", options: ["Да", "Нет"] } }] },
     { content: "Отвечаю на основе имеющихся данных, без дополнительных уточнений." },
   ]);
-  const r = await runTurn({ userText: "продолжим", history: seededHistory, snapshot, chat });
-
+  const r = await runTurn({ userText: "продолжим", history: seeded(ASK_USER_GUARD), snapshot, chat: overGuard.chat });
   const askEvent = r.events.find((e) => e.type === "tool" && e.name === "ask_user");
   assert.equal(askEvent.status, "error");
-  assert.match(askEvent.summary, /Лимит уточнений исчерпан \(3 за диалог\)/);
+  assert.match(askEvent.summary, new RegExp(`Слишком много уточнений за диалог \\(${ASK_USER_GUARD}\\)`));
   assert.equal(r.reply, "Отвечаю на основе имеющихся данных, без дополнительных уточнений.");
 });
 
@@ -525,4 +542,3 @@ await test("runTurn: подписчик onEvent падает — ход всё �
   assert.equal(r.reply, "Ок");
   assert.ok(received > 0);
 });
-

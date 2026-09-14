@@ -181,6 +181,15 @@ function checkBaseline(b, path, name, c, rates, err, byId, rubById) {
     checkChosen(o, at, c, err);
   });
 
+  // Доезд посчитан от конкретного жилья (forLodgingIds) — в эталоне жильё должно быть из этого списка,
+  // иначе сумма складывает такси до одного отеля с ценой другого.
+  const lodgingIds = offers.filter((o) => o?.component === "lodging").map((o) => o.id);
+  for (const o of offers) {
+    if (o?.component !== "local_transport" || !Array.isArray(o.forLodgingIds) || lodgingIds.length === 0) continue;
+    if (!lodgingIds.some((id) => o.forLodgingIds.includes(id))) {
+      err(`${path} → ${o.id}.forLodgingIds`, `доезд посчитан для жилья ${o.forLodgingIds.join(", ")}, а в эталоне ${lodgingIds.join(", ")}`);
+    }
+  }
   for (const component of COMPONENTS) {
     if (!offers.some((o) => o?.component === component)) err(path, `нет части пакета ${component}`);
   }
@@ -249,10 +258,49 @@ function checkBaseline(b, path, name, c, rates, err, byId, rubById) {
     err(`${path}.lodging.priceCovers`, `покрыто ночей ${nights.size}, нужно ${c.nights}`);
   }
 
+  // С8 по фактическому маршруту: жильё нужно на все ночи между прилётом и вылетом обратно, а не только
+  // на ночи из conditions.lodgingNights. Иначе пакет с ранним маршрутом и поздним заездом выглядел дешевле
+  // эталона, оставляя человека без номера (живой прогон 2026-09-14: Ханчжоу, прилёт 20-го, отель с 21-го).
+  // Прилёт до 06:00 требует и ночь накануне — решение автора 2026-09-14 «при прилёте в 5 утра отель
+  // требуется»; прилёт в 06:00 и позже — граничный случай, агент уточняет у пользователя, здесь не требуется.
+  if (arrival && departure && lodging.length > 0 && isDateTime(arrival.arriveAt) && isDateTime(departure.departAt)) {
+    let night = Date.parse(localDate(arrival.arriveAt));
+    if (Number(String(arrival.arriveAt).slice(11, 13)) < 6) night -= DAY_MS;
+    const uncovered = [];
+    for (; night < Date.parse(localDate(departure.departAt)); night += DAY_MS) {
+      const date = new Date(night).toISOString().slice(0, 10);
+      if (!nights.has(date)) uncovered.push(date);
+    }
+    if (uncovered.length > 0) err(`${path}.lodging`, `по маршруту не покрыты ночи на месте: ${uncovered.join(", ")} (С8)`);
+  }
+
   const rounded = Math.round(totalRub);
   if (!Number.isFinite(rounded) || typeof b.totalRub !== "number" || Math.abs(rounded - b.totalRub) > 1) {
     err(`${path}.totalRub`, `заявлено ${b.totalRub}, пересчёт по предложениям даёт ${Number.isFinite(rounded) ? rounded : "—"}`);
   }
+}
+
+// Пакет агента проверяется теми же правилами, что и эталон: ночи жилья, окна времени, лимиты,
+// тип номера, привязка такси, цепочка сегментов. Без этого прогон засчитывал «дешевле эталона»
+// пакет, который нарушает запрос (2026-09-14: заглушка в Ереване и Самарканде).
+// Ошибки самих данных сценария сюда не попадают — это забота validate().
+export function checkPackage(scenario, offerIds, totalRub) {
+  const errors = [];
+  const err = (path, message) => errors.push(`${path} — ${message}`);
+  const c = scenario?.conditions ?? {};
+  const rates = new Map();
+  for (const f of Array.isArray(scenario?.fx) ? scenario.fx : []) {
+    if (typeof f?.rateToRub === "number" && f.rateToRub > 0) rates.set(f.currency, f.rateToRub);
+  }
+  const byId = new Map();
+  const rubById = new Map();
+  for (const o of Array.isArray(scenario?.offers) ? scenario.offers : []) {
+    if (typeof o?.id !== "string") continue;
+    byId.set(o.id, o);
+    rubById.set(o.id, checkOffer(o, o.id, c, rates, () => {}));
+  }
+  checkBaseline({ offerIds, totalRub }, "пакет", "expert", c, rates, err, byId, rubById);
+  return errors;
 }
 
 // Ночи, которые обязаны быть покрыты жильём: от первой до последней включительно.
@@ -293,6 +341,7 @@ function checkChosen(o, at, c, err) {
     err(`${at}.lodgingType`, "для закрывающих документов нужен отель, не апартаменты");
   }
   if (c.privateRoomRequired && o.privateRoom !== true) err(`${at}.privateRoom`, "нужен отдельный номер, не место в общем");
+  if (c.beachNearbyRequired && o.beachNearby !== true) err(`${at}.beachNearby`, "нужно подтверждение, что пляж рядом");
   if (c.meeting?.maxDistanceKm !== undefined && o.distanceToMeetingKm > c.meeting.maxDistanceKm) {
     err(`${at}.distanceToMeetingKm`, `дальше ${c.meeting.maxDistanceKm} км от места встречи`);
   }
@@ -322,6 +371,25 @@ function checkOffer(o, at, c, rates, err) {
   else if (currency === "RUB") rate = 1;
   else if (rates.has(currency)) rate = rates.get(currency);
   else err(`${at}.price.currency`, `нет курса ${currency} в fx`);
+  let extrasRub = 0;
+  if (o.price?.extras !== undefined && !Array.isArray(o.price.extras)) {
+    err(`${at}.price.extras`, "нужен список обязательных доплат");
+  } else {
+    (o.price?.extras ?? []).forEach((part, k) => {
+      const path = `${at}.price.extras[${k}]`;
+      if (!(typeof part?.amount === "number" && Number.isFinite(part.amount) && part.amount >= 0)) {
+        err(`${path}.amount`, "нужно число ≥ 0");
+      }
+      if (!/^[A-Z]{3}$/.test(part?.currency ?? "")) {
+        err(`${path}.currency`, "нужен код валюты ISO 4217");
+      } else if (part.currency !== "RUB" && !rates.has(part.currency)) {
+        err(`${path}.currency`, `нет курса ${part.currency} в fx`);
+      }
+      if (typeof part?.amount === "number" && Number.isFinite(part.amount) && part.amount >= 0) {
+        extrasRub += part.amount * (part.currency === "RUB" ? 1 : rates.get(part.currency) ?? Number.NaN);
+      }
+    });
+  }
 
   const cov = o.priceCovers ?? {};
   if ((PRICED.has(o.component) || amount > 0) && cov.travelers !== travelersOf(c)) {
@@ -357,7 +425,7 @@ function checkOffer(o, at, c, rates, err) {
       }
     }
   }
-  return amount * rate;
+  return amount * rate + extrasRub;
 }
 
 // ---- self-test ----
@@ -447,6 +515,12 @@ const BAD_CASES = [
   ["нет жилья", (d) => drop(d, "expert", "lodging"), "нет части пакета lodging"],
   ["жильё без ночей", (d) => delete find(d, "expert", "lodging").priceCovers.nights, "nights"],
   ["EUR без курса", (d) => { d.scenarios[0].fx = []; }, "нет курса EUR"],
+  ["налог в валюте без курса", (d) => {
+    find(d, "expert", "lodging").price.extras = [{ amount: 1000, currency: "UZS" }];
+  }, "нет курса UZS"],
+  ["обязательный налог не включён в сумму", (d) => {
+    find(d, "expert", "lodging").price.extras = [{ amount: 100, currency: "RUB" }];
+  }, "totalRub"],
   ["неверная сумма", (d) => { d.scenarios[0].baselines.aggregator.totalRub += 500; }, "totalRub"],
   ["цены вне окна", (d) => { find(d, "expert", "transport_out").checkedAt = "2026-09-20T15:30:00+03:00"; }, "окно — 2 ч"],
   ["разные условия в эталонах", (d) => { find(d, "expert", "transport_out").priceCovers.travelers = 1; }, "travelers"],
@@ -467,7 +541,14 @@ const BAD_CASES = [
     find(d, "expert", "transport_out").price.amount = 12_000;
     d.scenarios[0].baselines.expert.totalRub += 2000;
   }, "больше лимита 20000"],
+  ["такси посчитано для другого жилья", (d) => { find(d, "expert", "local_transport").forLodgingIds = ["flat_far"]; }, "доезд посчитан для жилья flat_far"],
+  ["прилёт до 6 утра без ночи накануне", (d) => {
+    const out = find(d, "expert", "transport_out");
+    out.departAt = "2026-10-10T00:30:00+03:00";
+    out.arriveAt = "2026-10-10T04:30:00+03:00";
+  }, "по маршруту не покрыты ночи на месте: 2026-10-09"],
   ["общий номер при требовании отдельного", (d) => { find(d, "expert", "lodging").privateRoom = false; }, "нужен отдельный номер"],
+  ["пляж рядом не подтверждён", (d) => { d.scenarios[0].conditions.beachNearbyRequired = true; }, "нужно подтверждение, что пляж рядом"],
   ["отель дальше лимита", (d) => { find(d, "expert", "lodging").distanceToMeetingKm = 7; }, "дальше 5 км"],
   ["некорректные условия не размножают ошибки", (d) => { d.scenarios[0].conditions.depart = "10.10.2026"; }, "conditions.depart/return"],
   ["взята половина билета туда-обратно", (d) => { find(d, "expert", "transport_back").bundledWith = "out_agg"; }, "продаётся только вместе"],
@@ -576,7 +657,10 @@ function selfTest() {
   console.log(`self-test: ok — корректный пример проходит, ${BAD_CASES.length} плохих сценариев пойманы`);
 }
 
-if (process.argv.includes("--self-test")) {
+// Импорт из eval.mjs не должен ничего печатать и завершать процесс — запускаемся только напрямую.
+if (process.argv[1] !== fileURLToPath(import.meta.url)) {
+  // модуль импортирован
+} else if (process.argv.includes("--self-test")) {
   selfTest();
 } else {
   const file = process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), "reference-v1.json");

@@ -303,3 +303,144 @@ export function nearbyDates(snapshot, { component, from, to, date, windowDays = 
 
   return { dates, note, source: ladder.source, sourceUrl: ladder.sourceUrl, checkedAt: ladder.checkedAt };
 }
+
+// ---- 4) placesForGoal — места под цель поездки (OpenStreetMap, Overpass API) ----
+
+// Публичный Overpass лимитирует по частоте: один и тот же запрос отвечает то 200, то 429/504
+// (проверено живьём 2026-09-14 — три запроса подряд, третий срезался). Поэтому хостов два:
+// при отказе первого пробуем зеркало, и только потом признаём, что данных нет.
+const OVERPASS_URLS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+];
+const OVERPASS_URL = OVERPASS_URLS[0];
+const OVERPASS_TIMEOUT_MS = 25_000;
+// Overpass не требует ключа и разрешает автоматический доступ — в отличие от страниц
+// агрегаторов, сюда можно ходить прямо из продукта. Теги подобраны и проверены живьём
+// 2026-09-14: пляжи Сочи, скальные сектора «Красноярских Столбов», музеи Казани.
+const GOAL_SELECTORS = {
+  beach: ['nwr["natural"="beach"]', 'nwr["leisure"="beach_resort"]'],
+  climbing: ['nwr["sport"="climbing"]'],
+  history: ['nwr["tourism"="museum"]', 'nwr["historic"~"^(castle|monument|memorial|ruins|fort)$"]'],
+};
+export const PLACE_GOALS = Object.keys(GOAL_SELECTORS);
+// Область размером с регион Overpass не тянет и отвечает 504 — на город радиуса хватает.
+const MAX_RADIUS_M = 30_000;
+const MIN_RADIUS_M = 100;
+// Заголовок обязателен, и только латиницей: кириллица в User-Agent роняет fetch ещё до сети.
+const OVERPASS_HEADERS = {
+  "Content-Type": "application/x-www-form-urlencoded",
+  "User-Agent": "odin-zapros/0.1 (travel planning agent)",
+};
+
+// Расстояние по прямой, метры. Пешеходный маршрут точнее, но ради подписи «в 400 м от жилья»
+// гонять OSRM по каждому объекту — расход без пользы.
+function straightDistanceM([lon1, lat1], [lon2, lat2]) {
+  const R = 6_371_000;
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+/**
+ * center — [долгота, широта] точки, вокруг которой ищем (обычно жильё из снимка).
+ * goal — одна из PLACE_GOALS, radiusM — радиус поиска в метрах (100…30 000).
+ * Успех: { goal, center, radiusM, places: [{ name, kind, distanceM, sourceUrl }], source, sourceUrl, checkedAt, note }.
+ * Пусто — не ошибка: { places: [], note } — в OSM рядом просто нет подписанных объектов.
+ * Неудача (битый вход, сеть, таймаут, не JSON): { problem, say }.
+ */
+export async function placesForGoal({ center, goal, radiusM = 5000, limit = 10 } = {}) {
+  if (!isCoord(center)) {
+    return {
+      problem: "find_places: center — нужны координаты [долгота, широта]",
+      say: "Не получилось подобрать места под цель поездки: не задана точка поиска.",
+    };
+  }
+  if (!GOAL_SELECTORS[goal]) {
+    return {
+      problem: `find_places: goal — одна из: ${PLACE_GOALS.join(", ")}`,
+      say: "Не получилось подобрать места: для этой цели поездки источник мест пока не настроен.",
+    };
+  }
+  if (!(Number.isFinite(radiusM) && radiusM >= MIN_RADIUS_M && radiusM <= MAX_RADIUS_M)) {
+    return {
+      problem: `find_places: radiusM — число от ${MIN_RADIUS_M} до ${MAX_RADIUS_M} метров`,
+      say: "Не получилось подобрать места: радиус поиска задан неверно.",
+    };
+  }
+
+  const [lon, lat] = center;
+  const around = `(around:${Math.round(radiusM)},${lat},${lon})`;
+  const body = GOAL_SELECTORS[goal].map((selector) => `${selector}${around};`).join("");
+  const query = `[out:json][timeout:25];(${body});out center 60;`;
+
+  let data;
+  let lastProblem = null;
+  for (const url of OVERPASS_URLS) {
+    let res;
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        headers: OVERPASS_HEADERS,
+        body: `data=${encodeURIComponent(query)}`,
+        signal: AbortSignal.timeout(OVERPASS_TIMEOUT_MS),
+      });
+    } catch (e) {
+      lastProblem = `find_places: ${url} не ответил — ${e.message}`;
+      continue;
+    }
+    if (!res.ok) {
+      lastProblem = `find_places: ${url} вернул HTTP ${res.status}`;
+      continue;
+    }
+    try {
+      data = await res.json();
+      lastProblem = null;
+      break;
+    } catch (e) {
+      lastProblem = `find_places: ${url} вернул не JSON — ${e.message}`;
+    }
+  }
+  if (lastProblem !== null) {
+    return {
+      problem: lastProblem,
+      say: "Не получилось подобрать места под цель поездки: карта сейчас недоступна или отвечает ошибкой.",
+    };
+  }
+
+  const checkedAt = new Date().toISOString();
+  const elements = Array.isArray(data?.elements) ? data.elements : [];
+  const places = elements
+    // Без названия объект в плане по дням бесполезен: пользователю нечего открыть и некуда идти.
+    .filter((e) => typeof e?.tags?.name === "string" && e.tags.name.trim() !== "")
+    .map((e) => {
+      const plat = e.lat ?? e.center?.lat;
+      const plon = e.lon ?? e.center?.lon;
+      const known = typeof plat === "number" && typeof plon === "number";
+      return {
+        name: e.tags.name,
+        kind: e.tags.natural ?? e.tags.sport ?? e.tags.tourism ?? e.tags.historic ?? e.tags.leisure ?? goal,
+        distanceM: known ? Math.round(straightDistanceM(center, [plon, plat])) : null,
+        sourceUrl: `https://www.openstreetmap.org/${e.type}/${e.id}`,
+      };
+    })
+    .sort((a, b) => (a.distanceM ?? Infinity) - (b.distanceM ?? Infinity))
+    .slice(0, Math.max(1, Math.min(limit, 30)));
+
+  return {
+    goal,
+    center,
+    radiusM,
+    places,
+    source: "OpenStreetMap (Overpass API)",
+    sourceUrl: OVERPASS_URL,
+    checkedAt,
+    note:
+      places.length === 0
+        ? `В OpenStreetMap в радиусе ${Math.round(radiusM)} м нет подписанных мест под цель «${goal}» — расширь радиус или скажи пользователю, что данных нет`
+        : null,
+  };
+}

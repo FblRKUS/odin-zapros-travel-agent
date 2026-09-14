@@ -11,7 +11,7 @@ import { mkdtempSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadSnapshot, searchOffers } from "./snapshot.mjs";
+import { loadSnapshot, searchOffers, priceRub } from "./snapshot.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REFERENCE_FILE = join(HERE, "..", "scenarios", "reference-v1.json");
@@ -25,6 +25,15 @@ const SINGLE_FILE = join(SINGLE_DIR, "one.json");
   const doc = JSON.parse(readFileSync(REFERENCE_FILE, "utf8"));
   doc.scenarios = doc.scenarios.filter((x) => x.id === "spb_ekb_business_trip");
   writeFileSync(SINGLE_FILE, JSON.stringify(doc));
+}
+// Механика обязательной доплаты проверяется на Самарканде независимо от его статуса: сценарий может
+// быть черновиком (ждёт решений автора), а плоский снимок и курс налога от этого не меняются.
+const SAMARKAND_FILE = join(SINGLE_DIR, "samarkand.json");
+{
+  const doc = JSON.parse(readFileSync(REFERENCE_FILE, "utf8"));
+  doc.scenarios = doc.scenarios.filter((x) => x.id === "msk_samarkand_history");
+  doc.scenarios[0].metadata.status = "approved";
+  writeFileSync(SAMARKAND_FILE, JSON.stringify(doc));
 }
 
 const ok = assert.ok;
@@ -45,6 +54,22 @@ function doesNotThrow(fn, message) {
 function testRealSnapshot() {
   const full = loadSnapshot(REFERENCE_FILE);
   ok(full.offers.length >= 7, "полный снимок собирает предложения всех утверждённых сценариев");
+  const skd = loadSnapshot(SAMARKAND_FILE);
+  const samarkand = skd.offers.find((o) => o.id === "skd_al_xalil_4n");
+  ok(samarkand, "самаркандское жильё с обязательной доплатой попадает в плоский снимок");
+  eq(samarkand.price.extras[0].currency, "UZS", "валюта налога сохранена в плоском снимке");
+  eq(samarkand.price.extras[0].fx.rateToRub, 0.00736494, "курс обязательного налога доступен расчёту пакета");
+  eq(Math.round(priceRub(samarkand)), 9145, "поиск учитывает обязательный налог в цене отеля");
+  {
+    // Суть, а не жёсткий список: пляжных отелей в снимке становится больше с каждым пересбором.
+    const beach = searchOffers(full, { component: "lodging", to: "Анталья", beachNearby: true });
+    ok(beach.length > 0 && beach.every((o) => o.beachNearby === true), "требование пляжа рядом оставляет только жильё с подтверждением");
+    ok(!beach.some((o) => o.id === "ayt_dizlek"), "жильё без пометки «Пляж рядом» отсекается");
+  }
+  ok(
+    searchOffers(skd, { component: "lodging", to: "Самарканд", maxPriceRub: null }).some((o) => o.id === "skd_al_xalil_4n"),
+    "null в необязательном лимите цены не превращается в нулевой бюджет",
+  );
   ok(full.ladders.length >= 1, "ленты цен сценария Ханчжоу попадают в снимок");
   const snap = loadSnapshot(SINGLE_FILE);
   eq(snap.problem, undefined, "боевой снимок грузится без problem");
@@ -383,3 +408,31 @@ test("граничные случаи загрузчика и курсы (вре
   }
 });
 test("searchOffers устойчив к битому снимку", testSearchOffersRobustness);
+
+// ---- привязка к городу у предложений без маршрута ----
+// На двух сценариях путаницы почти не было, на шести снимок отдавал такси всех городов сразу
+// на запрос «местный транспорт в Сочи» — живой прогон 2026-09-14, агент выжег на этом все ходы.
+
+await test("loadSnapshot: жильё, такси и план получают город поездки, транспорт — нет", () => {
+  const snapshot = loadSnapshot();
+  const taxi = snapshot.offers.find((o) => o.id === "taxi_aer_hotel");
+  const lodging = snapshot.offers.find((o) => o.id === "kzn_navigator");
+  const plan = snapshot.offers.find((o) => o.id === "krsk_stolby");
+  const flight = snapshot.offers.find((o) => o.id === "kzn_avia_out");
+  assert.equal(taxi.city, "Сочи");
+  assert.equal(lodging.city, "Казань");
+  assert.equal(plan.city, "Красноярск");
+  assert.equal(flight.city, undefined, "у транспорта город берётся из маршрута, а не из условий сценария");
+});
+
+await test("searchOffers: город отсекает чужие предложения без маршрута", () => {
+  const snapshot = loadSnapshot();
+  const sochiTaxi = searchOffers(snapshot, { component: "local_transport", to: "Сочи" });
+  assert.deepEqual(sochiTaxi.map((o) => o.id), ["taxi_aer_hotel"]);
+  const allTaxi = searchOffers(snapshot, { component: "local_transport" });
+  assert.ok(allTaxi.length > sochiTaxi.length, "без города возвращается весь местный транспорт снимка");
+
+  // Снимок мог быть собран вручную, до появления city — такие предложения не отсекаем.
+  const handmade = { offers: [{ id: "no_city", component: "local_transport", price: { amount: 100, currency: "RUB" } }] };
+  assert.equal(searchOffers(handmade, { component: "local_transport", to: "Сочи" }).length, 1);
+});

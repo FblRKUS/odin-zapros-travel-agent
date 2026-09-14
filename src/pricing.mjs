@@ -60,6 +60,12 @@ export function pricePackage(snapshot, offerIds) {
   const takenIds = new Set(resolved.map((r) => r.id));
 
   checkBundledPairs(resolved, takenIds, byId, problems);
+  checkLodgingBinding(resolved, problems);
+
+  // Полнота пакета — по всем взятым предложениям, включая план по дням без цены: в разбивку он
+  // не попадает, и по сумме модель не видела, что план выпал (живой прогон 2026-09-14: 4 из 9).
+  const present = new Set(resolved.map((r) => r.offer.component));
+  const missing = [...KNOWN_COMPONENTS].filter((c) => !present.has(c));
 
   const breakdown = [];
   const reference = [];
@@ -72,7 +78,10 @@ export function pricePackage(snapshot, offerIds) {
       continue;
     }
     const isDayPlan = component === DAY_PLAN;
-    if (isDayPlan && offer.price === undefined) continue; // бесплатный пункт плана — считать и показывать нечего
+    if (isDayPlan && offer.price === undefined) {
+      reference.push({ offerId: id, component, title: offer.title ?? null, rub: null });
+      continue; // место без указанной цены показываем справочно и не включаем в бюджет
+    }
 
     const rub = priceInRub(offer, rates, id, problems);
     if (rub === null) continue; // проблема уже записана — не включаем ни в сумму, ни в разбивку
@@ -95,7 +104,7 @@ export function pricePackage(snapshot, offerIds) {
     }
   }
 
-  return { totalRub: Math.round(totalRub), breakdown, reference, problems };
+  return { totalRub: Math.round(totalRub), breakdown, reference, problems, missing };
 }
 
 // Курс для каждой не-RUB валюты берём готовым из снимка (С6) — сами по ЦБ не считаем.
@@ -134,6 +143,24 @@ function checkBundledPairs(resolved, takenIds, byId, problems) {
   }
 }
 
+// Такси считается от конкретного жилья: цена «аэропорт ↔ отель в Адлере» не годится для отеля
+// в Лоо в 55 км. forLodgingIds — для какого жилья посчитан доезд; без поля — городской транспорт,
+// годный для любого жилья (метро, автобус). Живой прогон 2026-09-14 собрал в Сочи именно такой
+// несогласованный пакет, и он оказался «дешевле эталона».
+function checkLodgingBinding(resolved, problems) {
+  const lodgingIds = resolved.filter((r) => r.offer.component === "lodging").map((r) => r.id);
+  if (lodgingIds.length === 0) return;
+  for (const { id, offer } of resolved) {
+    if (offer.component !== "local_transport" || !Array.isArray(offer.forLodgingIds)) continue;
+    if (!lodgingIds.some((l) => offer.forLodgingIds.includes(l))) {
+      problems.push(
+        `${id} — доезд посчитан для жилья ${offer.forLodgingIds.join(", ")}, а в пакете ${lodgingIds.join(", ")}: ` +
+          "возьми местный транспорт для выбранного жилья или посчитай его через route_cost",
+      );
+    }
+  }
+}
+
 // Цена предложения в рублях, null — если посчитать нельзя (проблема уже записана).
 function priceInRub(offer, rates, id, problems) {
   if (offer.component === "local_transport" && offer.notNeededReason) {
@@ -143,26 +170,119 @@ function priceInRub(offer, rates, id, problems) {
     return 0;
   }
 
-  const { amount, currency } = offer.price ?? {};
+  const { amount, currency, extras } = offer.price ?? {};
   if (!(typeof amount === "number" && amount >= 0)) {
     problems.push(`${id} — нет корректной цены (price.amount), в сумму не включено`);
     return null;
   }
-  if (amount === 0) return 0; // бесплатно в любой валюте — конвертировать нечего (например, обратный сегмент билета)
-  if (currency === "RUB") return amount;
-  if (!CURRENCY_CODE.test(currency ?? "")) {
-    problems.push(`${id} — не указана валюта цены, в сумму не включено`);
+  if (extras !== undefined && !Array.isArray(extras)) {
+    problems.push(`${id} — price.extras должен быть списком обязательных доплат`);
     return null;
   }
-  // Курс живёт у самого предложения: снимок агента плоский, сценариев и их fx он не видит
-  // (см. loadSnapshot). Список snapshot.fx остаётся запасным источником — так устроены
-  // документы сценариев, и через них модуль тоже вызывают.
-  const ownRate = offer.fx?.rateToRub;
-  const rate = typeof ownRate === "number" && ownRate > 0 ? ownRate : rates.get(currency);
-  if (rate === undefined) {
-    // Нет курса — проблема, а не повод посчитать по курсу 1 (С6).
-    problems.push(`${id} — нет курса ${currency} в снимке, цену ${amount} ${currency} посчитать в рублях нельзя`);
-    return null;
+  const parts = [{ amount, currency, fx: offer.fx }, ...(extras ?? [])];
+  let total = 0;
+  for (const [index, part] of parts.entries()) {
+    if (!(typeof part?.amount === "number" && Number.isFinite(part.amount) && part.amount >= 0)
+      || !CURRENCY_CODE.test(part.currency ?? "")) {
+      problems.push(`${id} — ${index === 0 ? "price" : `price.extras[${index - 1}]`} содержит неверную сумму или валюту`);
+      return null;
+    }
+    if (part.amount === 0) continue;
+    const ownRate = part.fx?.rateToRub;
+    const rate = part.currency === "RUB" ? 1 :
+      (typeof ownRate === "number" && ownRate > 0 ? ownRate : rates.get(part.currency));
+    if (rate === undefined) {
+      problems.push(`${id} — нет курса ${part.currency} в снимке, цену ${part.amount} ${part.currency} посчитать в рублях нельзя`);
+      return null;
+    }
+    total += part.amount * rate;
   }
-  return amount * rate;
+  return total;
+}
+
+// ---- comparePackages — сравнение 2–3 вариантов по полной стоимости и времени в дороге ----
+// PRD обещает показывать «дальше, но дешевле с учётом такси» и «дешевле, но дольше»: без этого
+// расчёта модель сравнивала бы варианты на глаз, а числа — не её работа. Считаем ровно две
+// величины, по которым варианты реально расходятся в собранных сценариях: рубли и минуты в пути.
+
+const TRANSPORT_COMPONENTS = new Set(["transport_out", "transport_back"]);
+
+// Минуты в дороге по всем сегментам варианта. null — если у сегмента нет времён:
+// тогда сравнивать по времени нельзя, и лучше сказать это прямо, чем показать неверную разницу.
+function travelMinutesOf(snapshot, offerIds) {
+  const offers = Array.isArray(snapshot?.offers) ? snapshot.offers : [];
+  const byId = new Map(offers.filter((o) => typeof o?.id === "string").map((o) => [o.id, o]));
+  let minutes = 0;
+  let known = false;
+  for (const id of offerIds) {
+    const offer = byId.get(id);
+    if (!offer || !TRANSPORT_COMPONENTS.has(offer.component)) continue;
+    const from = Date.parse(offer.departAt ?? "");
+    const to = Date.parse(offer.arriveAt ?? "");
+    if (Number.isNaN(from) || Number.isNaN(to) || to < from) return null;
+    minutes += (to - from) / 60_000;
+    known = true;
+  }
+  return known ? Math.round(minutes) : null;
+}
+
+/**
+ * options — [{ label, offerIds }], от двух до трёх вариантов одного и того же пакета.
+ * Возврат: { options: [{ label, totalRub, travelMinutes, deltaRub, deltaMinutes, breakdown, problems }],
+ *            cheapest, fastest, tradeoff, problems }.
+ * deltaRub — насколько вариант дороже самого дешёвого, deltaMinutes — насколько дольше самого быстрого.
+ * tradeoff — есть ли компромисс: самый дешёвый и самый быстрый это разные варианты.
+ */
+export function comparePackages(snapshot, options) {
+  const problems = [];
+  if (!Array.isArray(options) || options.length < 2) {
+    problems.push("options — нужно от двух вариантов, иначе сравнивать нечего");
+    return { options: [], cheapest: null, fastest: null, tradeoff: false, problems };
+  }
+  if (options.length > 3) {
+    problems.push("options — больше трёх вариантов пользователю не показываем, беру первые три");
+  }
+
+  const priced = options.slice(0, 3).map((option, i) => {
+    const label = typeof option?.label === "string" && option.label.trim() !== "" ? option.label : `вариант ${i + 1}`;
+    const result = pricePackage(snapshot, option?.offerIds);
+    return {
+      label,
+      offerIds: Array.isArray(option?.offerIds) ? option.offerIds : [],
+      totalRub: result.totalRub,
+      travelMinutes: travelMinutesOf(snapshot, Array.isArray(option?.offerIds) ? option.offerIds : []),
+      breakdown: result.breakdown,
+      problems: result.problems,
+    };
+  });
+
+  // Варианты, которые не посчитались, в сравнение не идут: разница с «нулём из-за ошибки»
+  // выглядела бы как выгода, а это худший вид вранья — с числами.
+  const usable = priced.filter((p) => p.problems.length === 0);
+  if (usable.length < 2) {
+    problems.push("посчитать удалось меньше двух вариантов — сравнивать нечего, смотри problems у каждого");
+    return { options: priced, cheapest: null, fastest: null, tradeoff: false, problems };
+  }
+
+  const cheapest = usable.reduce((a, b) => (b.totalRub < a.totalRub ? b : a));
+  const timed = usable.filter((p) => p.travelMinutes !== null);
+  const fastest = timed.length >= 2 ? timed.reduce((a, b) => (b.travelMinutes < a.travelMinutes ? b : a)) : null;
+  if (timed.length < usable.length) {
+    problems.push("у части вариантов нет времён сегментов — по времени сравниваю только те, где они есть");
+  }
+
+  for (const p of priced) {
+    p.deltaRub = p.problems.length === 0 ? p.totalRub - cheapest.totalRub : null;
+    p.deltaMinutes = fastest && p.travelMinutes !== null ? p.travelMinutes - fastest.travelMinutes : null;
+  }
+
+  return {
+    options: priced,
+    cheapest: cheapest.label,
+    fastest: fastest ? fastest.label : null,
+    // Компромисс есть, когда дешёвый и быстрый — разные варианты: именно это правило С2
+    // велит показать пользователю числами, а не выбирать за него.
+    tradeoff: Boolean(fastest && fastest.label !== cheapest.label),
+    problems,
+  };
 }

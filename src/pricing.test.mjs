@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { pricePackage } from "./pricing.mjs";
+import { pricePackage, comparePackages } from "./pricing.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const referencePath = join(here, "..", "scenarios", "reference-v1.json");
@@ -45,11 +45,11 @@ test("эталон «эксперт» сходится с totalRub из referenc
   assert.deepEqual(result.problems, []);
 });
 
-test("day_plan без цены (meetings_ekb_city) не попадает ни в сумму, ни в breakdown, ни в reference (С1)", () => {
+test("day_plan без цены (meetings_ekb_city) виден справочно, но не входит в сумму (С1)", () => {
   const s = scenarioById("spb_ekb_business_trip");
   const result = pricePackage(s, s.baselines.expert.offerIds);
   assert.ok(!result.breakdown.some((e) => e.offerId === "meetings_ekb_city"));
-  assert.deepEqual(result.reference, []); // в этом сценарии day_plan — единственный, и у него нет price
+  assert.deepEqual(result.reference.map((e) => [e.offerId, e.rub]), [["meetings_ekb_city", null]]);
 });
 
 test("breakdown содержит ровно ценовые части эталона «эксперт», сумма разбивки равна totalRub", () => {
@@ -121,6 +121,29 @@ test("цена в валюте с курсом из fx пересчитывае�
   assert.deepEqual(result.problems, []);
   assert.equal(result.breakdown[0].currency, "CNY");
   assert.equal(result.breakdown[0].amount, 100); // исходная цена в валюте источника не прячется
+});
+
+test("обязательный налог в другой валюте входит в полную стоимость жилья", () => {
+  const snapshot = {
+    fx: [{ currency: "UZS", rateToRub: 0.0074 }],
+    offers: [{
+      id: "samarkand_hotel", component: "lodging", title: "Отель",
+      price: { amount: 7000, currency: "RUB", extras: [{ amount: 291200, currency: "UZS" }] },
+    }],
+  };
+  const result = pricePackage(snapshot, ["samarkand_hotel"]);
+  assert.equal(result.totalRub, Math.round(7000 + 291200 * 0.0074));
+  assert.deepEqual(result.problems, []);
+  assert.equal(result.breakdown[0].rub, result.totalRub);
+});
+
+test("обязательный налог без курса делает цену непригодной для сравнения", () => {
+  const snapshot = { offers: [{ id: "hotel", component: "lodging", price: {
+    amount: 7000, currency: "RUB", extras: [{ amount: 291200, currency: "UZS" }],
+  } }] };
+  const result = pricePackage(snapshot, ["hotel"]);
+  assert.equal(result.totalRub, 0);
+  assert.ok(result.problems.some((p) => p.includes("UZS")));
 });
 
 test("валюта без курса в fx — предложение исключено из суммы и breakdown, курс 1 не подставляется (С6)", () => {
@@ -277,3 +300,93 @@ test("совсем каша в offerIds (объекты, вложенные ма
 
 // ---- прогон ----
 
+
+// ---- comparePackages ----
+// Сравнение вариантов пакета. Числа берутся из собранного сценария Сочи: у него оба эталона
+// отличаются и ценой, и временем в дороге — ровно тот компромисс, ради которого расчёт написан.
+
+await test("comparePackages: считает разницу в рублях и минутах на реальном сценарии", () => {
+  const sochi = scenarioById("msk_sochi_beach");
+  const r = comparePackages(sochi, [
+    { label: "у агрегатора", offerIds: sochi.baselines.aggregator.offerIds },
+    { label: "у перевозчика", offerIds: sochi.baselines.expert.offerIds },
+  ]);
+  assert.deepEqual(r.problems, []);
+  const byLabel = Object.fromEntries(r.options.map((o) => [o.label, o]));
+  assert.equal(byLabel["у агрегатора"].totalRub, sochi.baselines.aggregator.totalRub);
+  assert.equal(byLabel["у перевозчика"].totalRub, sochi.baselines.expert.totalRub);
+  assert.equal(r.cheapest, "у перевозчика");
+  assert.equal(byLabel["у перевозчика"].deltaRub, 0);
+  assert.equal(
+    byLabel["у агрегатора"].deltaRub,
+    sochi.baselines.aggregator.totalRub - sochi.baselines.expert.totalRub,
+  );
+  // Обратный рейс агрегатора идёт через Саратов больше суток — разница во времени обязана быть видна
+  assert.ok(byLabel["у агрегатора"].deltaMinutes > 1000, "долгая пересадка должна дать разницу в часах");
+  assert.equal(r.fastest, "у перевозчика");
+  assert.equal(r.tradeoff, false, "здесь один вариант лучше по обоим показателям");
+});
+
+await test("comparePackages: компромисс виден, когда дешёвый и быстрый — разные варианты", () => {
+  const snapshot = {
+    offers: [
+      { id: "long_out", component: "transport_out", price: { amount: 5000, currency: "RUB" },
+        departAt: "2026-10-05T06:00:00+03:00", arriveAt: "2026-10-05T22:00:00+03:00" },
+      { id: "short_out", component: "transport_out", price: { amount: 9000, currency: "RUB" },
+        departAt: "2026-10-05T07:00:00+03:00", arriveAt: "2026-10-05T11:00:00+03:00" },
+    ],
+  };
+  const r = comparePackages(snapshot, [
+    { label: "дешевле", offerIds: ["long_out"] },
+    { label: "быстрее", offerIds: ["short_out"] },
+  ]);
+  assert.equal(r.cheapest, "дешевле");
+  assert.equal(r.fastest, "быстрее");
+  assert.equal(r.tradeoff, true, "разные лидеры по цене и времени — это и есть компромисс");
+  const fast = r.options.find((o) => o.label === "быстрее");
+  assert.equal(fast.deltaRub, 4000);
+  assert.equal(fast.deltaMinutes, 0);
+  const cheap = r.options.find((o) => o.label === "дешевле");
+  assert.equal(cheap.deltaMinutes, 12 * 60, "16 часов в пути против 4 — разница ровно 12 часов");
+});
+
+await test("comparePackages: непосчитанный вариант не превращается в мнимую выгоду", () => {
+  const snapshot = {
+    offers: [{ id: "real", component: "lodging", price: { amount: 4000, currency: "RUB" } }],
+  };
+  const one = comparePackages(snapshot, [{ label: "есть", offerIds: ["real"] }]);
+  assert.equal(one.cheapest, null);
+  assert.match(one.problems.join(" "), /от двух вариантов/);
+
+  const broken = comparePackages(snapshot, [
+    { label: "есть", offerIds: ["real"] },
+    { label: "выдумка", offerIds: ["net_takogo"] },
+  ]);
+  assert.equal(broken.cheapest, null, "вариант с нулём из-за ошибки не должен выглядеть самым дешёвым");
+  assert.match(broken.problems.join(" "), /меньше двух вариантов/);
+});
+
+// ---- полнота пакета и привязка такси к жилью ----
+// Живой прогон 2026-09-14: четыре пакета из девяти без плана по дням (у плана нет цены, по сумме
+// не видно) и пакет Сочи «дешевле эталона» за счёт такси, посчитанного для другого отеля.
+
+await test("pricePackage: называет недостающие части, включая план по дням без цены", () => {
+  const sochi = scenarioById("msk_sochi_beach");
+  const partial = pricePackage(sochi, ["pobeda_dp6947_out", "pobeda_dp6942_back", "prosvescheniya_88"]);
+  assert.deepEqual(partial.missing, ["local_transport", "day_plan"]);
+  const full = pricePackage(sochi, sochi.baselines.expert.offerIds);
+  assert.deepEqual(full.missing, [], "план по дням без цены в разбивку не попадает, но частью пакета считается");
+  assert.deepEqual(full.problems, []);
+});
+
+await test("pricePackage: такси для другого жилья — проблема, а не мнимая экономия", () => {
+  const sochi = scenarioById("msk_sochi_beach");
+  const wrong = pricePackage(sochi, ["pobeda_dp6947_out", "pobeda_dp6942_back", "evkalipt_loo", "taxi_aer_hotel", "beach_near_hotel"]);
+  assert.match(wrong.problems.join(" "), /доезд посчитан для жилья prosvescheniya_88, а в пакете evkalipt_loo/);
+  const right = pricePackage(sochi, ["pobeda_dp6947_out", "pobeda_dp6942_back", "prosvescheniya_88", "taxi_aer_hotel", "beach_near_hotel"]);
+  assert.deepEqual(right.problems, []);
+  // Городской транспорт без привязки годен для любого жилья (метро Ханчжоу).
+  const hangzhou = scenarioById("ekb_hangzhou_via_kazan");
+  const metro = hangzhou.offers.find((o) => o.component === "local_transport");
+  assert.equal(metro.forLodgingIds, undefined);
+});

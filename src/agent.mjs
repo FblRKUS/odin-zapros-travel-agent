@@ -11,10 +11,13 @@
 // Инструмент никогда не бросает исключение — ошибка возвращается как данные с причиной,
 // безопасным способом повторить и условием остановки, иначе модель зацикливается или врёт.
 import { searchOffers, priceRub } from "./snapshot.mjs";
-import { pricePackage } from "./pricing.mjs";
-import { routeCost, departureBoard, nearbyDates, DAY_MS } from "./sources.mjs";
+import { pricePackage, comparePackages } from "./pricing.mjs";
+import { routeCost, departureBoard, nearbyDates, placesForGoal, PLACE_GOALS, DAY_MS } from "./sources.mjs";
 
-const MAX_ASK_USER_ROUNDS = 3; // правило проекта: не больше трёх уточнений за весь диалог (С2, С4)
+// Защита от зацикливания, а не норма. Цель PRD «полный пакет не больше чем за 3 уточнения» мерит прогон
+// (scenarios/eval.mjs). Жёсткий запрет на четвёртый вопрос заставлял агента угадывать там, где по правилам
+// вопросов нужно больше: город вылета, приоритет, распорядок, даты, ночь при раннем прилёте (решение автора 2026-09-14).
+export const ASK_USER_GUARD = 8;
 // Сколько сообщений прошлых ходов везём в модель. История с полными JSON инструментов растёт
 // квадратично по стоимости и рано или поздно не влезает в контекст — см. compactHistory.
 const MAX_HISTORY_MESSAGES = 60;
@@ -30,12 +33,32 @@ export const SYSTEM_PROMPT = `Ты — агент по подбору поезд
 Жёсткие ограничения из запроса (бюджет, документы, тип номера, окна времени, максимальное расстояние)
 отсекают предложение целиком, дешевизна их не компенсирует; если после фильтра ничего не остаётся —
 скажи об этом и предложи ослабить конкретное ограничение, а не подсовывай нарушающий вариант.
+Если пользователь просит жильё рядом с пляжем, ищи lodging с beachNearby: true;
+отсутствие подтверждения близости не считай подтверждением.
 Если из запроса не ясно, что для пользователя важнее — дешевле или быстрее, — уточни это через
-ask_user; не больше трёх уточнений за весь диалог, и только по тому, что действительно меняет ответ.
-Стоимость показывай всегда вместе: дорога туда-обратно, жильё и местный транспорт.
+ask_user; спрашивай только то, что действительно меняет ответ, — каждый лишний вопрос стоит пользователю времени.
+Если о багаже в запросе ничего не сказано, подбирай билеты с ручной кладью и не трать на это уточнение (С9);
+своё снаряжение (скалолазное и т. п.) — это багаж, а не ручная кладь.
+При прилёте около 5 утра и раньше жильё нужно с предыдущей ночи; при прилёте около 6 утра по умолчанию
+ночь не нужна, но спроси пользователя через ask_user (С8).
+Стоимость показывай всегда вместе: дорога туда-обратно, жильё и местный транспорт. Местный транспорт
+обязателен в пакете: сначала ищи его в снимке через search_offers с городом поездки, и только если
+там его нет — считай route_cost по координатам из снимка; своих координат не выдумывай.
+Если вариантов получилось несколько, сравни их через compare_packages и покажи разницу его числами:
+на глаз варианты не сравнивай и суммы из разных вызовов сам не вычитай.
+Для плана по дням сначала найди day_plan в снимке через search_offers с городом поездки.
+Включи выбранный id day_plan в offerIds последнего price_package: он попадёт в карточку
+отдельно и не увеличит бюджет. Если подходящего day_plan в снимке нет, для туристической
+цели вызови find_places один раз и возьми места оттуда со ссылками.
+Если выбранный билет имеет bundledWith, в тот же price_package обязательно включи оба id
+парного билета. При проблеме расчёта исправь пакет и вызови price_package повторно.
+После сравнения вариантов сделай последний вызов price_package именно для выбранного пакета
+со всеми пятью частями, включая day_plan. Пользователь увидит в карточке результат именно
+последнего вызова; если закончишь на расчёте отвергнутого варианта, карточка будет неверной.
 Собранный пакет пользователь видит отдельной карточкой — там уже есть все позиции, цены,
 время проверки и ссылки. В тексте ответа его не пересказывай и таблиц не рисуй: дай две-три
-фразы живым языком — что выбрал, почему именно это и на что обратить внимание. Разметку
+фразы живым языком — что выбрал, почему именно это и на что обратить внимание. Не повторяй
+даты и цены в тексте: ошибка переписывания делает верную карточку противоречивой. Разметку
 не используй, текст показывается как есть.`;
 
 // ---- схемы инструментов (JSON Schema, формат OpenAI tools) ----
@@ -71,6 +94,7 @@ export const TOOLS = [
               "Максимальное расстояние жилья до места встречи в километрах. Используй, когда в запросе " +
               'есть ограничение вида «не дальше 5 км»: { component: "lodging", maxDistanceKm: 5 }',
           },
+          beachNearby: { type: "boolean", description: "Для жилья: подтверждена пометка «Пляж рядом» в источнике" },
           foundVia: {
             type: "string",
             enum: ["aggregator", "airport-board", "carrier-site", "other"],
@@ -87,7 +111,8 @@ export const TOOLS = [
       name: "price_package",
       description:
         "Складывает выбранные предложения снимка в пакет и считает сумму в рублях. offerIds — только id, " +
-        "полученные из search_offers, придумывать их нельзя. Билет туда-обратно бери обеими половинами сразу.",
+        "полученные из search_offers, придумывать их нельзя. Билет туда-обратно бери обеими половинами сразу. " +
+        "Включи id выбранного day_plan: он показывается справочно, вне общей стоимости.",
       parameters: {
         type: "object",
         properties: {
@@ -203,10 +228,83 @@ export const TOOLS = [
   {
     type: "function",
     function: {
+      name: "compare_packages",
+      description:
+        "Сравнивает 2–3 собранных варианта пакета по полной стоимости и времени в дороге и возвращает " +
+        "разницу числами: на сколько рублей дороже самого дешёвого и на сколько минут дольше самого быстрого. " +
+        "Вызывай перед финальным ответом, когда вариантов правда несколько (жильё ближе и дороже против " +
+        "дальше и дешевле, прямой рейс против пересадки) — и показывай пользователю компромисс, а не один пакет (С2, С4).",
+      parameters: {
+        type: "object",
+        properties: {
+          options: {
+            type: "array",
+            minItems: 2,
+            maxItems: 3,
+            items: {
+              type: "object",
+              properties: {
+                label: { type: "string", description: "Короткое имя варианта для пользователя" },
+                offerIds: {
+                  type: "array",
+                  items: { type: "string" },
+                  minItems: 1,
+                  description: "Id предложений снимка, из которых собран этот вариант",
+                },
+              },
+              required: ["label", "offerIds"],
+              additionalProperties: false,
+            },
+            description: "Варианты пакета, которые сравниваем",
+          },
+        },
+        required: ["options"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "find_places",
+      description:
+        "Места под цель поездки рядом с точкой (обычно рядом с найденным жильём): пляжи, скальные сектора, " +
+        "музеи и памятники. Источник — OpenStreetMap, у каждого места есть ссылка. Используй, чтобы собрать " +
+        "план по дням под цель и чтобы проверить, далеко ли жильё от того, ради чего человек едет (С4).",
+      parameters: {
+        type: "object",
+        properties: {
+          center: {
+            type: "array",
+            items: { type: "number" },
+            minItems: 2,
+            maxItems: 2,
+            description: "Координаты точки поиска [долгота, широта]",
+          },
+          goal: {
+            type: "string",
+            enum: PLACE_GOALS,
+            description: "Цель поездки: beach — море и пляжи, climbing — скалы, history — музеи и памятники",
+          },
+          radiusM: {
+            type: "integer",
+            minimum: 100,
+            maximum: 30000,
+            description: "Радиус поиска в метрах, по умолчанию 5000",
+          },
+        },
+        required: ["center", "goal"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "ask_user",
       description:
         "Задаёт пользователю один уточняющий вопрос с готовыми вариантами ответа и завершает текущий ход — " +
-        "дальше инструменты не вызываются, ждём ответ. Не больше трёх раз за весь диалог. Спрашивай только то, " +
+        "дальше инструменты не вызываются, ждём ответ. Спрашивай только то, " +
         "что меняет ответ: приоритет «дешевле или быстрее» (С2), распорядок поездки для расчёта доезда (С4), " +
         "готовность сдвинуть даты (С7), нужна ли ночь при раннем или позднем прибытии (С8).",
       parameters: {
@@ -230,14 +328,34 @@ export const TOOLS = [
 
 // ---- обёртки инструментов: снимок → конверт { status, summary, next, ...данные } ----
 
+// Что вообще есть в снимке по этому компоненту: направления транспорта и города всего прочего.
+// Без этой подсказки на пустом результате модель шла уточнять у пользователя то, что видно
+// в данных, и сжигала раунд ask_user на ровном месте (живой прогон 2026-09-14).
+function availableFor(snapshot, component) {
+  const offers = Array.isArray(snapshot?.offers) ? snapshot.offers : [];
+  const seen = new Set();
+  for (const o of offers) {
+    if (component !== undefined && o?.component !== component) continue;
+    if (o?.route?.from && o?.route?.to) seen.add(`${o.route.from} → ${o.route.to}`);
+    else if (o?.city) seen.add(o.city);
+  }
+  return [...seen].slice(0, 12);
+}
+
 export function searchOffersTool(snapshot, args) {
   const offers = searchOffers(snapshot, args ?? {});
   if (offers.length === 0) {
+    const available = availableFor(snapshot, args?.component);
     return {
       status: "warning",
-      summary: "По заданным условиям предложений в снимке нет",
-      next: "Ослабь условия (даты, город, компонент) или проверь nearby_dates — возможно, помогает сдвиг дат",
+      summary:
+        "По заданным условиям предложений в снимке нет" +
+        (available.length > 0 ? `; в снимке есть: ${available.join("; ")}` : ""),
+      next:
+        "Повтори поиск с минимумом полей — только component и город (to): даты, цены и расстояния " +
+        "отсекают сильнее, чем кажется. Если и тогда пусто — проверь nearby_dates, и только потом спрашивай пользователя",
       offers: [],
+      available,
     };
   }
   return {
@@ -261,14 +379,21 @@ export function pricePackageTool(snapshot, args) {
     };
   }
   const hasProblems = result.problems.length > 0;
+  // Полноту считает код: живой прогон 2026-09-14 четыре раза из девяти отдал пакет без плана
+  // по дням — у плана нет цены, и по сумме модель не замечала, что его нет.
+  const missing = result.missing ?? [];
   return {
-    status: hasProblems ? "warning" : "ok",
+    status: hasProblems || missing.length > 0 ? "warning" : "ok",
     summary:
       `Пакет: ${Math.round(result.totalRub)} ₽ (${result.breakdown.length} позиций)` +
-      (hasProblems ? ", есть проблемы — смотри problems" : ""),
+      (hasProblems ? ", есть проблемы — смотри problems" : "") +
+      (missing.length > 0 ? `; не хватает частей: ${missing.join(", ")}` : ""),
     next: hasProblems
-      ? "Разберись с problems (например, лишний id или битый парный билет) и, если нужно, пересчитай"
-      : "Используй totalRub и breakdown в ответе пользователю (С1)",
+      ? "Исправь каждую проблему и обязательно повтори price_package. Если указан bundledWith, добавь парный id в offerIds; не выдавай пакет с problems как готовый"
+      : missing.length > 0
+        ? `Пакет неполный: найди ${missing.join(", ")} через search_offers с городом поездки и повтори price_package со всеми частями. ` +
+          "План по дням (day_plan) — тоже предложение снимка, его id нужен в offerIds даже без цены; местный транспорт — предложение с ценой или с notNeededReason"
+        : "Используй totalRub и breakdown в ответе пользователю (С1)",
     ...result,
   };
 }
@@ -312,6 +437,68 @@ export async function routeCostTool(args) {
     status: "ok",
     summary: `Доезд: ${result.km.toFixed(1)} км, ${Math.round(result.minutes)} мин, ${Math.round(result.rub)} ₽ (ориентировочно)`,
     next: "Учти эту сумму как local_transport при сборке пакета (С4, С5)",
+    ...result,
+  };
+}
+
+export function comparePackagesTool(snapshot, args) {
+  const result = comparePackages(snapshot, args?.options);
+  const broken = result.options.filter((o) => o.problems.length > 0);
+  if (result.cheapest === null) {
+    return {
+      status: "error",
+      summary: "Сравнить варианты не удалось: часть из них не посчиталась",
+      next:
+        "Проверь, что все offerIds взяты из search_offers и обе половины парного билета на месте, " +
+        "и вызови ещё раз один раз; если снова не выйдет — покажи один вариант и скажи почему",
+      problems: [...result.problems, ...broken.flatMap((o) => o.problems)],
+    };
+  }
+  const parts = result.options
+    .filter((o) => o.problems.length === 0)
+    .map((o) => {
+      const money = o.deltaRub === 0 ? "дешевле всех" : `дороже на ${o.deltaRub} ₽`;
+      const time =
+        o.deltaMinutes === null ? "время в пути неизвестно" : o.deltaMinutes === 0 ? "быстрее всех" : `дольше на ${o.deltaMinutes} мин`;
+      return `${o.label}: ${o.totalRub} ₽ (${money}), ${time}`;
+    });
+  return {
+    status: "ok",
+    summary: parts.join("; "),
+    next: result.tradeoff
+      ? "Компромисс есть: покажи пользователю оба варианта с этими числами и дай выбрать, не решай за него (С2). Карточку пакета пользователь видит по последнему вызову price_package — сейчас вызови price_package ещё раз с выбранным вариантом и всеми пятью частями; время в пути называй только числами из этого результата"
+      : "Один вариант лучше по обоим показателям — бери его и коротко скажи, чем он выигрывает. Карточку пакета пользователь видит по последнему вызову price_package — сейчас вызови price_package ещё раз с выбранным вариантом и всеми пятью частями; время в пути называй только числами из этого результата",
+    ...result,
+  };
+}
+
+export async function findPlacesTool(args) {
+  const result = await placesForGoal(args ?? {});
+  if (result.problem) {
+    return {
+      status: "error",
+      summary: result.say,
+      next:
+        "Проверь координаты и цель и вызови ещё раз один раз; если снова не выйдет — собери пакет " +
+        "без плана по дням и честно скажи, что мест подобрать не удалось",
+      problem: result.problem,
+    };
+  }
+  if (result.places.length === 0) {
+    return {
+      status: "warning",
+      summary: result.note,
+      next: "Попробуй радиус побольше один раз; если пусто и там — не выдумывай места, скажи пользователю, что данных нет",
+      places: [],
+    };
+  }
+  const nearest = result.places[0];
+  return {
+    status: "ok",
+    summary:
+      `Мест под цель «${result.goal}» рядом: ${result.places.length}, ближайшее — ${nearest.name}` +
+      (nearest.distanceM === null ? "" : ` в ${nearest.distanceM} м`),
+    next: "Используй эти места в плане по дням: название и ссылку подставляй как есть, расстояния уже посчитаны",
     ...result,
   };
 }
@@ -458,10 +645,10 @@ function askUserTool(args, askUserCount) {
       next: "Повтори вызов с question и списком из 2+ вариантов ответа; если вариантов нет — сформулируй ответ сам",
     };
   }
-  if (askUserCount >= MAX_ASK_USER_ROUNDS) {
+  if (askUserCount >= ASK_USER_GUARD) {
     return {
       status: "error",
-      summary: `Лимит уточнений исчерпан (${MAX_ASK_USER_ROUNDS} за диалог)`,
+      summary: `Слишком много уточнений за диалог (${ASK_USER_GUARD})`,
       next: "Больше не спрашивай пользователя. Дай ответ на основе имеющихся данных, явно назвав принятые допущения",
     };
   }
@@ -539,6 +726,10 @@ async function dispatchTool(name, args, snapshot, askUserCount) {
       return nearbyDatesTool(snapshot, args);
     case "departure_board":
       return departureBoardTool(args);
+    case "find_places":
+      return findPlacesTool(args);
+    case "compare_packages":
+      return comparePackagesTool(snapshot, args);
     case "ask_user":
       return askUserTool(args, askUserCount);
     default:
@@ -546,7 +737,7 @@ async function dispatchTool(name, args, snapshot, askUserCount) {
         status: "error",
         summary: `Неизвестный инструмент «${name}»`,
         next:
-          "Используй только: search_offers, price_package, route_cost, nearby_dates, departure_board, ask_user; " +
+          "Используй только: search_offers, price_package, compare_packages, route_cost, nearby_dates, departure_board, find_places, ask_user; " +
           "если нужного инструмента в списке нет — не выдумывай его, ответь на основе того, что уже есть",
       };
   }
@@ -558,6 +749,8 @@ const TOOL_PROGRESS = {
   route_cost: "Считаю доезд",
   nearby_dates: "Проверяю соседние даты",
   departure_board: "Смотрю табло вылета",
+  find_places: "Подбираю места под цель поездки",
+  compare_packages: "Сравниваю варианты",
   ask_user: "Формулирую уточняющий вопрос",
 };
 
@@ -728,7 +921,11 @@ export async function runTurn({
   snapshot,
   chat = defaultChat,
   onEvent = () => {},
-  maxRounds = 8,
+  // Ходов на полный пакет стало больше: к поиску и расчёту добавились план по дням (find_places)
+  // и сравнение вариантов (compare_packages), которых PRD требует, а раньше не было. На восьми
+  // раундах живой прогон 2026-09-14 обрывался на полпути с уже собранным пакетом. Раунд стоит
+  // около $0,0002 — упираться в лимит дороже, чем дать ещё четыре.
+  maxRounds = 12,
 } = {}) {
   const events = [];
   const problems = [];
