@@ -209,11 +209,18 @@ async function runScenario(scenario, snapshot, live) {
       stoppedWaitingForUser = true;
       break;
     }
-    userText = Array.isArray(asked.options) && asked.options.length > 0 ? asked.options[0] : "реши сам, разумным умолчанием";
+    userText = answerFor(scenario.hiddenFacts, asked.question);
   }
   const elapsedMs = performance.now() - startedAt;
 
   return { turn, askUserRounds: rounds, stoppedWaitingForUser, elapsedMs };
+}
+
+// Ответ тестового пользователя — из hiddenFacts по словам вопроса, на неожиданный вопрос «реши сам».
+// Не первый вариант: тогда итог зависел бы от порядка, в котором модель их перечислила.
+function answerFor(hiddenFacts, question) {
+  const hit = Object.entries(hiddenFacts ?? {}).find(([words]) => new RegExp(words, "i").test(String(question ?? "")));
+  return hit ? hit[1] : "реши сам, разумным умолчанием";
 }
 
 function toolResults(history, name) {
@@ -651,7 +658,14 @@ async function selfTest() {
   assert.equal(result.verifiability.ok, result.verifiability.total, "все офферы полного пакета обязаны быть проверяемыми на 100%");
   assert.equal(result.askUserRounds, 0, "заглушка никогда не спрашивает пользователя");
 
-  console.log("self-test: ok — 6 проверок харнесса пройдены (bundledWith, проверяемость, склонение, причины неполноты, условия пакета, регресс на реальном снимке)");
+  // 7) Ответ на уточнение — из hiddenFacts по словам вопроса, а не первым вариантом.
+  const facts = { "откуда|из какого города": "Из Москвы", "ночь|накануне": "Ночь накануне не нужна" };
+  assert.equal(answerFor(facts, "Из какого города вылетаете?"), "Из Москвы");
+  assert.equal(answerFor(facts, "Нужна ли вам НОЧЬ в отеле 2-го?"), "Ночь накануне не нужна");
+  assert.equal(answerFor(facts, "Какой у вас бюджет?"), "реши сам, разумным умолчанием");
+  assert.equal(answerFor(undefined, "Откуда летите?"), "реши сам, разумным умолчанием");
+
+  console.log("self-test: ok — 7 проверок харнесса пройдены (bundledWith, проверяемость, склонение, причины неполноты, условия пакета, регресс на реальном снимке, ответы на уточнения)");
 }
 
 if (process.argv.includes("--self-test")) {

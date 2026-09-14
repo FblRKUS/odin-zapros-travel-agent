@@ -80,6 +80,11 @@ function checkScenario(s, err, errorCount, windowHours) {
     if (!ENUMS[key].includes(s[key])) err(key, `одно из: ${ENUMS[key].join(", ")}`);
   }
   if (!ENUMS.status.includes(s.metadata?.status)) err("metadata.status", `одно из: ${ENUMS.status.join(", ")}`);
+  // Ответы тестового пользователя на уточнения: прогон ищет ключ в тексте вопроса как выражение.
+  for (const [words, answer] of Object.entries(s.hiddenFacts ?? {})) {
+    try { new RegExp(words, "i"); } catch { err(`hiddenFacts.${words}`, "ключ — слова вопроса через «|», а он не разбирается"); }
+    if (typeof answer !== "string" || !answer.trim()) err(`hiddenFacts.${words}`, "ответ пользователя — непустая строка");
+  }
 
   const c = s.conditions ?? {};
   const before = errorCount();
@@ -511,6 +516,7 @@ const drop = (doc, name, component) => {
 };
 
 const BAD_CASES = [
+  ["пустой ответ на уточнение", (d) => { d.scenarios[0].hiddenFacts = { "откуда": " " }; }, "непустая строка"],
   ["нет обратной дороги", (d) => drop(d, "aggregator", "transport_back"), "нет части пакета transport_back"],
   ["нет жилья", (d) => drop(d, "expert", "lodging"), "нет части пакета lodging"],
   ["жильё без ночей", (d) => delete find(d, "expert", "lodging").priceCovers.nights, "nights"],

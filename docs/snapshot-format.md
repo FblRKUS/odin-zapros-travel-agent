@@ -75,7 +75,7 @@
     "aggregator": { "aggregators": ["…"], "offerIds": ["…"], "totalRub": 0 },
     "expert":     { "offerIds": ["…"], "totalRub": 0, "whyBetter": "…" }
   },
-  "hiddenFacts": {},                       // ответы на уточнения при прогоне, вехи 4–6
+  "hiddenFacts": { "откуда|из какого города": "Из Москвы" }, // ответы на уточнения при прогоне: ключ — слова вопроса через «|», значение — ответ пользователя; на вопрос без совпадения прогон отвечает «реши сам»
   "expected": { "maxClarificationRounds": 3 },
   "metadata": { "status": "draft", "snapshotComplete": false, "tags": [] }
 }
