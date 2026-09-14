@@ -156,6 +156,7 @@ test("liveSchedule: поезд между городами разных стра
     { trainTariffs: async () => ({ tariffs }), now: Date.parse("2026-09-15T15:00:00+05:00") },
   );
   assert.equal(late.offers.length, 0);
+  assert.equal(late.departed, 1, "ушедший поезд учтён — агенту есть что сказать, кроме «вариантов нет»");
   assert.match(train.title, /поезд 001Ь «Ташкент — Алматы», Ташкент-Центральный 14:41 → Шымкент 21:05, 6 ч 24 мин/);
   assert.match(train.sourceUrl, /fromId=c10335&toId=c22176&when=2026-09-15/);
   assert.ok(!train.sourceUrl.includes("секретный-ключ"), "ключ API не попадает в ссылку для пользователя");

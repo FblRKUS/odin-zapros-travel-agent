@@ -10,13 +10,19 @@ const CITIES_URL = "https://api.travelpayouts.com/data/ru/cities.json";
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_DAYS = 7;
 
+// Один повтор при 5xx и сбое сети: Расписания отвечали 500 на обычный запрос, и агент бросал направление
+// (веб-чат 2026-09-14). Таймаут не повторяем — иначе ожидание удваивается.
 async function getJson(url, headers) {
-  try {
-    const res = await fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (!res.ok) return { problem: `HTTP ${res.status}` };
-    return { json: await res.json() };
-  } catch (e) {
-    return { problem: e.message };
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      const res = await fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (res.status >= 500 && attempt < 2) continue;
+      if (!res.ok) return { problem: `HTTP ${res.status}` };
+      return { json: await res.json() };
+    } catch (e) {
+      if (attempt < 2 && e?.name !== "TimeoutError") continue;
+      return { problem: e.message };
+    }
   }
 }
 
@@ -264,9 +270,12 @@ export async function liveSchedule(
   const checkedAt = `${new Date().toISOString().slice(0, 19)}Z`;
   const sourceUrl = `https://rasp.yandex.ru/search/?fromId=${a.code}&toId=${b.code}&when=${date}`;
   // Варианты с пересадкой приходят без нитки (thread) — ponytail: берём только прямые, пересадки добавить при нужде.
-  const offers = (r.json?.segments ?? [])
-    // Ушедшие сегодня не предлагаем: в веб-чате 2026-09-14 агент ночью взял поезд, ушедший в 14:41, и цены у него уже не было.
-    .filter((s) => s?.thread && typeof s.departure === "string" && typeof s.arrival === "string" && Date.parse(s.departure) > now)
+  const segments = (r.json?.segments ?? []).filter((s) => s?.thread && typeof s.departure === "string" && typeof s.arrival === "string");
+  // Ушедшие не предлагаем, но считаем: в веб-чате 2026-09-14 агент ночью взял поезд, ушедший в 14:41, а в другой раз
+  // получил «вариантов нет» на сегодня и не догадался искать на завтра.
+  const departed = segments.filter((s) => Date.parse(s.departure) <= now).length;
+  const offers = segments
+    .filter((s) => Date.parse(s.departure) > now)
     .map((s) => {
       const place = (s.tickets_info?.places ?? []).find((p) => typeof p?.price?.whole === "number");
       const minutes = Math.round((Date.parse(s.arrival) - Date.parse(s.departure)) / 60_000);
@@ -313,7 +322,7 @@ export async function liveSchedule(
       o.note = `Цена со страницы Яндекс Расписаний — примерная, с комиссией Яндекса. Классы: ${o.priceClasses}`;
     }
   }
-  return { offers, origin, destination };
+  return { offers, origin, destination, departed };
 }
 
 // Ближайшие города других стран — по прямой, по справочнику Travelpayouts. Считает код: в веб-чате 2026-09-14

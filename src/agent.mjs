@@ -54,6 +54,9 @@ search_flights_live: город назначения не указывай, ес
 Для выезда в другую страну без конкретного города вызови search_transport_live с abroadOnly и без to: ближайшие
 города других стран подберёт код. Срок пребывания из запроса соблюдай: «на 2 дня» — обратно не раньше чем через
 два дня после прибытия. Расстояния и время пешком называй только из результатов инструментов.
+«Дешево», «максимально дешево», «бюджетно» — приоритет уже назван: про «дешевле или быстрее» не спрашивай.
+Визаран — это выезд в другую страну: в поиске билетов ставь abroadOnly, внутренние направления не предлагай.
+Если на сегодня всё уже ушло, ищи на следующие дни в пределах срока из запроса.
 Дату и время прилёта бери из найденного билета — у пользователя их не спрашивай, он их не знает.
 «(+1)» в названии рейса значит прилёт на следующий день. Ночь накануне — ночь перед датой прилёта:
 прилёт 15-го в 04:55 — это ночь с 14-го на 15-е.
@@ -724,11 +727,14 @@ async function searchTransportAbroad(args) {
     };
   }
   const parts = [];
-  for (const { city, offers, problem, say } of result.results) {
+  const nextDay = new Date(Date.parse(args.date) + DAY_MS).toISOString().slice(0, 10);
+  let anyDeparted = false;
+  for (const { city, offers, problem, say, departed } of result.results) {
     for (const o of offers ?? []) liveOffers.set(o.id, o);
     const head = `${city.name} (${city.countryCode}, ${city.km} км по прямой)`;
+    if (departed > 0 && offers?.length === 0) anyDeparted = true;
     if (problem) parts.push(`${head}: ${say ?? "расписание не ответило"}`);
-    else if (offers.length === 0) parts.push(`${head}: прямых вариантов нет`);
+    else if (offers.length === 0) parts.push(`${head}: ${departed > 0 ? `на ${args.date} всё уже ушло (${departed})` : "прямых вариантов нет"}`);
     else parts.push(`${head}, расписание ${offers[0].sourceUrl}: ${offers.slice(0, 5).map(transportBrief).join("; ")}`);
   }
   while (liveOffers.size > LIVE_OFFERS_LIMIT) liveOffers.delete(liveOffers.keys().next().value);
@@ -736,7 +742,11 @@ async function searchTransportAbroad(args) {
   return {
     status: found ? "ok" : "warning",
     summary: `Наземный выезд в другую страну из ${result.origin.name} на ${args.date}, ближайшие города: ${parts.join(" | ")}`,
-    next: found ? TRANSPORT_NEXT : "До ближайших городов других стран прямых вариантов нет — попробуй соседнюю дату; варианты не выдумывай",
+    next: found
+      ? TRANSPORT_NEXT
+      : anyDeparted
+        ? `На ${args.date} всё уже ушло — повтори search_transport_live с abroadOnly на ${nextDay}; варианты не выдумывай`
+        : "До ближайших городов других стран прямых вариантов нет — попробуй соседнюю дату; варианты не выдумывай",
   };
 }
 
@@ -759,8 +769,14 @@ export async function searchTransportLiveTool(args) {
   if (result.offers.length === 0) {
     return {
       status: "warning",
-      summary: `Живое расписание: прямых вариантов нет (${where})`,
-      next: "Попробуй другой вид транспорта, соседнюю дату или ближайший крупный город; варианты не выдумывай",
+      summary:
+        result.departed > 0
+          ? `Живое расписание: на ${args?.date} все прямые варианты уже ушли (${result.departed}) (${where})`
+          : `Живое расписание: прямых вариантов нет (${where})`,
+      next:
+        result.departed > 0
+          ? `Повтори поиск на ${new Date(Date.parse(args.date) + DAY_MS).toISOString().slice(0, 10)}; варианты не выдумывай`
+          : "Попробуй другой вид транспорта, соседнюю дату или ближайший крупный город; варианты не выдумывай",
     };
   }
   const shown = result.offers.slice(0, 12);
