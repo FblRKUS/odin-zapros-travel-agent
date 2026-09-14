@@ -39,7 +39,12 @@ async function cityDirectory() {
   if (citiesCache) return citiesCache;
   const r = await getJson(CITIES_URL);
   if (r.problem || !Array.isArray(r.json)) return { problem: `справочник городов: ${r.problem ?? "ответ не список"}` };
-  citiesCache = new Map(r.json.map((c) => [c.code, { name: c.name ?? c.code, countryCode: c.country_code ?? null }]));
+  citiesCache = new Map(
+    r.json.map((c) => [
+      c.code,
+      { code: c.code, name: c.name ?? c.code, countryCode: c.country_code ?? null, coordinates: c.coordinates ?? null, airport: c.has_flightable_airport === true },
+    ]),
+  );
   return citiesCache;
 }
 
@@ -309,12 +314,49 @@ export async function liveSchedule(
   return { offers, origin, destination };
 }
 
+// Ближайшие города других стран — по прямой, по справочнику Travelpayouts. Считает код: в веб-чате 2026-09-14
+// модель для визарана из Ташкента сама выбрала Алматы, хотя Шымкент в 119 км. Берём только города с аэропортом —
+// это отсекает посёлки, до которых нет ни поездов, ни рейсов.
+const toRad = (x) => (x * Math.PI) / 180;
+function distanceKm(a, b) {
+  const h = Math.sin(toRad(b.lat - a.lat) / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(toRad(b.lon - a.lon) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+export async function nearestForeignCities(name, limit = 4, { directory } = {}) {
+  const [origin, cities] = await Promise.all([findCity(name), directory ?? cityDirectory()]);
+  if (origin.problem) return { problem: origin.problem, say: citySay(origin, name) };
+  if (cities.problem) return { problem: cities.problem, say: "Справочник городов сейчас не ответил — повтори чуть позже." };
+  const from = origin.coordinates;
+  if (typeof from?.lat !== "number" || typeof from?.lon !== "number" || !origin.countryCode) {
+    return { problem: `у города «${name}» нет координат или страны`, say: `Не знаю, где находится «${name}».` };
+  }
+  const near = [...cities.values()]
+    .filter((c) => c.airport && c.countryCode && c.countryCode !== origin.countryCode && typeof c.coordinates?.lat === "number")
+    .map((c) => ({ name: c.name, countryCode: c.countryCode, km: Math.round(distanceKm(from, c.coordinates)) }))
+    .sort((a, b) => a.km - b.km)
+    .slice(0, limit);
+  return { origin, cities: near };
+}
+
+// Наземный выезд в другую страну без города назначения: расписание до ближайших городов других стран.
+// По очереди, а не разом: у каждого направления с поездами свой заход браузера за ценами.
+// limit 6: часть ближайших «городов с аэропортом» — посёлки, которых нет в Расписаниях (Раззаков, Баткен у Ташкента).
+export async function liveScheduleAbroad({ from, date, component = "transport_out", transport = "any", limit = 6 } = {}, deps = {}) {
+  const near = await nearestForeignCities(from, limit, deps);
+  if (near.problem) return near;
+  const results = [];
+  for (const city of near.cities) results.push({ city, ...(await liveSchedule({ from, to: city.name, date, component, transport }, deps)) });
+  return { origin: near.origin, results };
+}
+
 // ---- Ostrovok: жильё для поездок вне снимка (решение автора 2026-09-14 — Playwright, пока нет ключа ETG) ----
 // Проверено 2026-09-14: город → регион и адрес выдачи — multicomplete.json без браузера; страница города
 // /hotel/<страна>/<город>/ сама запрашивает POST /hotel/search/v2/site/serp — 20 самых дешёвых отелей с тарифами.
 // robots.txt эти адреса не закрывает (закрыт /hotels*); капчи для Chrome без окна нет.
 const OSTROVOK = "https://ostrovok.ru";
-const SHARED_BED = /кровать в общем|место в общем|капсул/i;
+// «Bed in Dorm» пришёл в веб-чате 2026-09-14 первым вариантом «только отдельный номер» — английские названия тоже ловим.
+const SHARED_BED = /кровать в общем|место в общем|койко|капсул|\bdorm|shared room/i;
 const MEALS = { nomeal: "без питания", breakfast: "завтрак", halfboard: "полупансион", fullboard: "полный пансион", allinclusive: "всё включено" };
 const ruDate = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 

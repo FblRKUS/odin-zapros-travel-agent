@@ -13,7 +13,7 @@
 import { searchOffers, priceRub } from "./snapshot.mjs";
 import { pricePackage, comparePackages } from "./pricing.mjs";
 import { routeCost, departureBoard, nearbyDates, placesForGoal, PLACE_GOALS, DAY_MS } from "./sources.mjs";
-import { liveFlights, liveLodging, liveSchedule } from "./live.mjs";
+import { liveFlights, liveLodging, liveSchedule, liveScheduleAbroad } from "./live.mjs";
 
 // Защита от зацикливания, а не норма. Цель PRD «полный пакет не больше чем за 3 уточнения» мерит прогон
 // (scenarios/eval.mjs). Жёсткий запрет на четвёртый вопрос заставлял агента угадывать там, где по правилам
@@ -50,6 +50,10 @@ search_flights_live: город назначения не указывай, ес
 Когда нужно выехать в соседнюю страну или ехать недалеко, проверь и наземный транспорт до ближайших городов:
 он часто дешевле самолёта.
 Жильё для поездок вне снимка — search_lodging_live; если нужен отдельный номер — privateRoomOnly.
+Если билетов из города пользователя нет, не спрашивай про вылет из другого города — сразу проверь наземный транспорт.
+Для выезда в другую страну без конкретного города вызови search_transport_live с abroadOnly и без to: ближайшие
+города других стран подберёт код. Срок пребывания из запроса соблюдай: «на 2 дня» — обратно не раньше чем через
+два дня после прибытия. Расстояния и время пешком называй только из результатов инструментов.
 Дату и время прилёта бери из найденного билета — у пользователя их не спрашивай, он их не знает.
 «(+1)» в названии рейса значит прилёт на следующий день. Ночь накануне — ночь перед датой прилёта:
 прилёт 15-го в 04:55 — это ночь с 14-го на 15-е.
@@ -356,12 +360,13 @@ export const TOOLS = [
         type: "object",
         properties: {
           from: { type: "string", description: "Город отправления по-русски" },
-          to: { type: "string", description: "Город назначения по-русски" },
+          to: { type: "string", description: "Город назначения по-русски; не указывай вместе с abroadOnly — тогда ближайшие города других стран подберёт код" },
           date: { type: "string", description: "Дата отправления, YYYY-MM-DD" },
           transport: { type: "string", enum: ["any", "train", "bus", "suburban", "plane"], description: "Вид транспорта; по умолчанию любой" },
           component: { type: "string", enum: ["transport_out", "transport_back"], description: "Туда или обратно; по умолчанию туда" },
+          abroadOnly: { type: "boolean", description: "Выезд в любую ближайшую другую страну (визаран): укажи вместо to" },
         },
-        required: ["from", "to", "date"],
+        required: ["from", "date"],
         additionalProperties: false,
       },
     },
@@ -536,6 +541,42 @@ function nightBeforeCheck(snapshot, offerIds, answered) {
   };
 }
 
+// Ночь в пути — не ночь жилья (С8). В веб-чате 2026-09-14 агент оплатил отель на ночь, которую пользователь
+// ехал поездом Ташкент → Алматы, и на месте не осталось ни одной ночи. ponytail: только для живых пакетов —
+// у эталонов формат разрешает лишние ночи (они идут в стоимость по С1).
+function transitNightsCheck(snapshot, offerIds) {
+  const byId = new Map((snapshot?.offers ?? []).map((o) => [o.id, o]));
+  const chosen = (offerIds ?? []).map((id) => byId.get(id)).filter(Boolean);
+  const arrival = chosen
+    .filter((o) => o.component === "transport_out" && typeof o.arriveAt === "string")
+    .sort((a, b) => Date.parse(b.arriveAt) - Date.parse(a.arriveAt))[0];
+  const departure = chosen
+    .filter((o) => o.component === "transport_back" && typeof o.departAt === "string")
+    .sort((a, b) => Date.parse(a.departAt) - Date.parse(b.departAt))[0];
+  const lodging = chosen.filter((o) => o.component === "lodging" && o.priceCovers?.checkIn && o.priceCovers?.checkOut);
+  if (!arrival || lodging.length === 0) return null;
+  const arriveDay = arrival.arriveAt.slice(0, 10);
+  const arriveTime = arrival.arriveAt.slice(11, 16);
+  const firstNight = Number(arriveTime.slice(0, 2)) < 6 ? new Date(Date.parse(arriveDay) - DAY_MS).toISOString().slice(0, 10) : arriveDay;
+  const leaveDay = departure?.departAt.slice(0, 10);
+  const issues = [];
+  if (leaveDay && firstNight >= leaveDay) {
+    issues.push(`на месте нет ни одной ночи: прибытие ${arriveDay} в ${arriveTime}, обратно ${leaveDay} в ${departure.departAt.slice(11, 16)} — жильё не нужно`);
+  } else {
+    for (const l of lodging) {
+      if (l.priceCovers.checkIn < firstNight) issues.push(`заезд ${l.priceCovers.checkIn}, а прибытие ${arriveDay} в ${arriveTime} — до этого пользователь в пути`);
+      if (leaveDay && l.priceCovers.checkOut > leaveDay) issues.push(`выезд ${l.priceCovers.checkOut}, а обратно ${leaveDay} в ${departure.departAt.slice(11, 16)}`);
+    }
+  }
+  if (issues.length === 0) return null;
+  return {
+    summary: `жильё не совпадает с дорогой: ${issues.join("; ")} (С8)`,
+    next:
+      "Ночь в пути — не ночь жилья: возьми жильё только на ночи между прибытием и отъездом (search_lodging_live с этой датой " +
+      "заезда и числом ночей) или убери его, если ночей на месте нет. Проверь, что срок пребывания совпадает с запросом",
+  };
+}
+
 export function pricePackageTool(snapshot, args) {
   const result = pricePackage(snapshot, args?.offerIds);
   if (result.breakdown.length === 0) {
@@ -557,13 +598,15 @@ export function pricePackageTool(snapshot, args) {
   const missing = live ? [] : result.missing ?? [];
   const absent = live ? result.missing ?? [] : [];
   const night = nightBeforeCheck(snapshot, args?.offerIds, args?.nightBeforeAnswered === true);
+  const transit = live ? transitNightsCheck(snapshot, args?.offerIds) : null;
   return {
-    status: hasProblems || missing.length > 0 || night ? "warning" : "ok",
+    status: hasProblems || missing.length > 0 || night || transit ? "warning" : "ok",
     summary:
       `Пакет: ${Math.round(result.totalRub)} ₽ (${result.breakdown.length} позиций)` +
       (hasProblems ? ", есть проблемы — смотри problems" : "") +
       (missing.length > 0 ? `; не хватает частей: ${missing.join(", ")}` : "") +
       (night ? `; ${night.summary}` : "") +
+      (transit ? `; ${transit.summary}` : "") +
       (absent.length > 0 ? `; маршрут вне снимка, в пакете нет: ${absent.join(", ")}` : ""),
     next: hasProblems
       ? "Исправь каждую проблему и обязательно повтори price_package. Если указан bundledWith, добавь парный id в offerIds; не выдавай пакет с problems как готовый"
@@ -572,7 +615,9 @@ export function pricePackageTool(snapshot, args) {
           "План по дням (day_plan) — тоже предложение снимка, его id нужен в offerIds даже без цены; местный транспорт — предложение с ценой или с notNeededReason"
         : night
           ? night.next
-          : absent.length > 0
+          : transit
+            ? transit.next
+            : absent.length > 0
             ? `В пакете нет: ${absent.join(", ")}. Если пользователю нужно жильё — найди его через search_lodging_live и повтори ` +
               "price_package; местный транспорт и план по дням для поездок вне снимка пока не ищутся — скажи об этом прямо. " +
               "Цены живых предложений примерные: скажи, что перед покупкой их надо проверить по ссылке"
@@ -613,7 +658,12 @@ export async function searchFlightsLiveTool(args) {
     return {
       status: "warning",
       summary: `Живой поиск: билетов нет (${where})`,
-      next: "Попробуй соседние даты или поиск без города назначения; варианты не выдумывай",
+      next:
+        "В кэше авиабилетов пусто. Не спрашивай пользователя про вылет из другого города. " +
+        (args?.abroadOnly && !args?.to
+          ? "Проверь наземный выезд: search_transport_live с from, date и abroadOnly: true без to. "
+          : "Попробуй соседние даты или наземный транспорт через search_transport_live. ") +
+        "Варианты не выдумывай",
     };
   }
   const shown = result.offers.slice(0, BRIEF_LIMIT);
@@ -629,7 +679,49 @@ export async function searchFlightsLiveTool(args) {
   };
 }
 
+const transportBrief = (o) =>
+  `${o.id}: ${o.title}, ${o.price ? `${o.price.amount} ${o.price.currency}` : "цена неизвестна"}${o.priceClasses ? ` — ${o.priceClasses}` : ""}`;
+const TRANSPORT_NEXT =
+  "Варианты без цены не клади в price_package и не называй самыми дешёвыми: покажи их пользователю со ссылкой " +
+  "на расписание и скажи, что цену надо проверить у перевозчика. Варианты с ценой передавай в price_package";
+
+// Без города назначения — ближайшие города других стран считает код (визаран), а не модель.
+async function searchTransportAbroad(args) {
+  if (args?.abroadOnly !== true) {
+    return {
+      status: "error",
+      summary: "Не указан город назначения",
+      next: "Укажи to — город назначения по-русски, или abroadOnly: true, если подходит любой ближайший город другой страны",
+    };
+  }
+  const result = await liveScheduleAbroad(args);
+  if (result.problem) {
+    return {
+      status: "error",
+      summary: result.say,
+      next: "Проверь город по-русски и дату YYYY-MM-DD и повтори один раз; если снова не выйдет — скажи пользователю, что расписание сейчас не ответило",
+      problem: result.problem,
+    };
+  }
+  const parts = [];
+  for (const { city, offers, problem, say } of result.results) {
+    for (const o of offers ?? []) liveOffers.set(o.id, o);
+    const head = `${city.name} (${city.countryCode}, ${city.km} км по прямой)`;
+    if (problem) parts.push(`${head}: ${say ?? "расписание не ответило"}`);
+    else if (offers.length === 0) parts.push(`${head}: прямых вариантов нет`);
+    else parts.push(`${head}, расписание ${offers[0].sourceUrl}: ${offers.slice(0, 5).map(transportBrief).join("; ")}`);
+  }
+  while (liveOffers.size > LIVE_OFFERS_LIMIT) liveOffers.delete(liveOffers.keys().next().value);
+  const found = result.results.some((r) => r.offers?.length > 0);
+  return {
+    status: found ? "ok" : "warning",
+    summary: `Наземный выезд в другую страну из ${result.origin.name} на ${args.date}, ближайшие города: ${parts.join(" | ")}`,
+    next: found ? TRANSPORT_NEXT : "До ближайших городов других стран прямых вариантов нет — попробуй соседнюю дату; варианты не выдумывай",
+  };
+}
+
 export async function searchTransportLiveTool(args) {
+  if (!args?.to) return searchTransportAbroad(args);
   const result = await liveSchedule(args ?? {});
   if (result.problem) {
     return {
@@ -656,14 +748,10 @@ export async function searchTransportLiveTool(args) {
     status: "ok",
     summary:
       `Живое расписание (${where}), вариантов ${result.offers.length}: ` +
-      shown
-        .map((o) => `${o.id}: ${o.title}, ${o.price ? `${o.price.amount} ${o.price.currency}` : "цена неизвестна"}${o.priceClasses ? ` — ${o.priceClasses}` : ""}`)
-        .join("; ") +
+      shown.map(transportBrief).join("; ") +
       (result.offers.length > shown.length ? `; и ещё ${result.offers.length - shown.length}` : "") +
       `. Расписание: ${result.offers[0].sourceUrl}`,
-    next:
-      "Варианты без цены не клади в price_package и не называй самыми дешёвыми: покажи их пользователю со ссылкой " +
-      "на расписание и скажи, что цену надо проверить у перевозчика. Варианты с ценой передавай в price_package",
+    next: TRANSPORT_NEXT,
   };
 }
 

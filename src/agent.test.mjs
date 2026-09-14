@@ -650,6 +650,21 @@ test("runTurn повторяет раунд при пустом ответе м�
   assert.ok(silent.problems.some((p) => /пустой ответ/.test(p)));
 });
 
+test("price_package живой поездки: ночь в поезде — не ночь жилья, а без ночей на месте жильё не нужно (С8)", () => {
+  // Случай из веб-чата 2026-09-14: поезд Ташкент → Алматы прибывает 17-го в 08:51, обратно 17-го в 19:05, отель с 16-го.
+  const snap = {
+    offers: [
+      { id: "live_out", component: "transport_out", live: true, departAt: "2026-09-16T14:41:00+05:00", arriveAt: "2026-09-17T08:51:00+05:00", price: { amount: 3000, currency: "RUB" }, priceCovers: { travelers: 1 } },
+      { id: "live_back", component: "transport_back", live: true, departAt: "2026-09-17T19:05:00+05:00", arriveAt: "2026-09-18T09:00:00+05:00", price: { amount: 3000, currency: "RUB" }, priceCovers: { travelers: 1 } },
+      { id: "live_hotel", component: "lodging", live: true, price: { amount: 2800, currency: "RUB" }, priceCovers: { travelers: 1, checkIn: "2026-09-16", checkOut: "2026-09-17", nights: 1 } },
+    ],
+  };
+  const r = pricePackageTool(snap, { offerIds: ["live_out", "live_back", "live_hotel"] });
+  assert.equal(r.status, "warning");
+  assert.match(r.summary, /нет ни одной ночи/);
+  assert.match(r.next, /Ночь в пути — не ночь жилья/);
+});
+
 test("живой билет находится по id в расчёте пакета и в карточке", async () => {
   const realFetch = globalThis.fetch;
   const realToken = process.env.TRAVELPAYOUTS_TOKEN;

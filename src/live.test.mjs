@@ -1,7 +1,7 @@
 // Самопроверка живого источника билетов на подменённом fetch — без сети и настоящего токена.
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { liveFlights, liveLodging, liveSchedule, lodgingOffersFrom, trainTariffsFrom } from "./live.mjs";
+import { liveFlights, liveLodging, liveSchedule, lodgingOffersFrom, nearestForeignCities, trainTariffsFrom } from "./live.mjs";
 
 const originalFetch = globalThis.fetch;
 const originalEnv = { TRAVELPAYOUTS_TOKEN: process.env.TRAVELPAYOUTS_TOKEN, YANDEX_RASP_API_KEY: process.env.YANDEX_RASP_API_KEY };
@@ -190,6 +190,34 @@ test("lodgingOffersFrom: отели из выдачи Ostrovok — самый д
   assert.deepEqual(room.priceCovers, { travelers: 1, checkIn: "2026-10-14", checkOut: "2026-10-18", nights: 4 });
   assert.equal(room.sourceUrl, "https://ostrovok.ru/hotel/russia/murmansk/mid2/h2/?dates=14.10.2026-18.10.2026&guests=1");
   assert.match(room.note, /бесплатная отмена до 2026-10-13/);
+});
+
+test("nearestForeignCities: ближайшие города других стран считает код, а не модель", async () => {
+  globalThis.fetch = async () => json([{ code: "TAS", name: "Ташкент", country_code: "UZ", coordinates: { lat: 41.2995, lon: 69.2401 } }]);
+  const directory = new Map([
+    ["SKD", { code: "SKD", name: "Самарканд", countryCode: "UZ", coordinates: { lat: 39.65, lon: 66.96 }, airport: true }],
+    ["ALA", { code: "ALA", name: "Алматы", countryCode: "KZ", coordinates: { lat: 43.24, lon: 76.89 }, airport: true }],
+    ["CIT", { code: "CIT", name: "Шымкент", countryCode: "KZ", coordinates: { lat: 42.32, lon: 69.59 }, airport: true }],
+    ["XXX", { code: "XXX", name: "Посёлок", countryCode: "KZ", coordinates: { lat: 41.5, lon: 69.3 }, airport: false }],
+  ]);
+  const r = await nearestForeignCities("Ташкент", 2, { directory });
+  assert.equal(r.problem, undefined);
+  assert.deepEqual(r.cities.map((c) => c.name), ["Шымкент", "Алматы"], "Самарканд — та же страна, посёлок без аэропорта отсеян");
+  assert.ok(r.cities[0].km > 100 && r.cities[0].km < 130, `Шымкент — около 119 км по прямой, а получилось ${r.cities[0].km}`);
+});
+
+test("lodgingOffersFrom: «Bed in Dorm» — тоже кровать в общем номере", () => {
+  const serp = {
+    hotels: [
+      {
+        static_vm: { master_id: 7, otahotel_id: "h7", name: "Отель Grand Erbil", search_region_center_distance: 11.2 },
+        rates: [{ room_name: "Bed in Dorm без окна (общая ванная комната)", payment_options: { payment_types: [{ show_amount: "1376", show_currency_code: "RUB" }] } }],
+      },
+    ],
+  };
+  const q = { region: { name: "Алматы", slug: "kazakhstan/almaty", countryCode: "KZ" }, checkIn: "2026-09-16", checkOut: "2026-09-17", nights: 1 };
+  assert.equal(lodgingOffersFrom(serp, q)[0].privateRoom, false);
+  assert.equal(lodgingOffersFrom(serp, { ...q, privateRoomOnly: true }).length, 0);
 });
 
 test("liveLodging: город через подсказку Ostrovok, выдача подменена — браузер в тесте не запускается", async () => {
