@@ -24,7 +24,7 @@ import {
   validateToolArgs,
   compactHistory,
 } from "./agent.mjs";
-import { ASK_USER_GUARD } from "./agent.mjs";
+import { ASK_USER_GUARD, searchOffersTool as searchOffersToolForRounds } from "./agent.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const referencePath = join(here, "..", "scenarios", "reference-v1.json");
@@ -131,7 +131,8 @@ await test("searchOffersTool: находит жильё снимка, next ук�
 });
 
 await test("searchOffersTool: условиям ничего не отвечает — warning, пустой offers, а не исключение", () => {
-  const r = searchOffersTool(snapshot, { component: "lodging", checkIn: "2099-01-01" });
+  // Пусто и без даты: несовпадение одной даты теперь даёт подсказку «без неё есть …», её проверяет отдельный тест.
+  const r = searchOffersTool(snapshot, { component: "lodging", to: "Атлантида", checkIn: "2099-01-01" });
   assert.equal(r.status, "warning");
   assert.deepEqual(r.offers, []);
   assert.match(r.summary, /нет/);
@@ -499,6 +500,22 @@ await test("runTurn: ask_user завершает ход сразу после в
   assert.deepEqual(toolNames, ["search_offers", "ask_user"]);
   assert.ok(!r.events.some((e) => e.type === "progress" && e.message === "Ход 2: обращаюсь к модели"));
   assert.equal(r.history.length, 4); // user, assistant(tool_calls x2), tool, tool
+});
+
+await test("search_offers бережёт раунды: id в сводке, подсказка без даты, city как синоним to", () => {
+  // Диагностика 2026-09-14: после уточнения агент заново искал всё, потому что сжатая история хранит только summary;
+  // рейс искался на дату события (22-е), хотя вылетает 19-го; поле city отклонялось схемой.
+  const found = searchOffersToolForRounds(snapshot, { component: "transport_out", from: "Екатеринбург", to: "Ханчжоу" });
+  assert.match(found.summary, /svx_hgh_out \(2026-09-19/, "id и дата найденного должны быть в summary, которое переживает сжатие истории");
+  const byEventDate = searchOffersToolForRounds(snapshot, { component: "transport_out", from: "Екатеринбург", to: "Ханчжоу", date: "2026-09-22" });
+  assert.equal(byEventDate.status, "warning");
+  assert.ok(byEventDate.offers.some((o) => o.id === "svx_hgh_out"), "без даты должно найтись то, что есть по маршруту");
+  const hard = searchOffersToolForRounds(snapshot, { component: "lodging", to: "Анталья", checkIn: "2026-10-01", beachNearby: true });
+  assert.ok(hard.offers.every((o) => o.beachNearby === true), "жёсткое ограничение при подсказке без даты не снимается");
+  const viaCity = searchOffersToolForRounds(snapshot, { component: "local_transport", city: "Ханчжоу" });
+  assert.deepEqual(viaCity.offers.map((o) => o.id), ["metro_hgh"]);
+  assert.deepEqual(validateToolArgs("search_offers", { component: "local_transport", city: "Ханчжоу" }), []);
+  assert.deepEqual(validateToolArgs("ask_user", { question: "Из какого города вылет?", options: [], allowFreeText: true }), []);
 });
 
 await test("runTurn: «не больше трёх уточнений» — цель прогона, а не запрет: 4-й вопрос проходит, сверх защиты — отклоняется", async () => {

@@ -37,6 +37,7 @@ export const SYSTEM_PROMPT = `Ты — агент по подбору поезд
 отсутствие подтверждения близости не считай подтверждением.
 Если из запроса не ясно, что для пользователя важнее — дешевле или быстрее, — уточни это через
 ask_user; спрашивай только то, что действительно меняет ответ, — каждый лишний вопрос стоит пользователю времени.
+Не переспрашивай то, на что пользователь уже ответил, и не проси подтвердить сказанное.
 Если о багаже в запросе ничего не сказано, подбирай билеты с ручной кладью и не трать на это уточнение (С9);
 своё снаряжение (скалолазное и т. п.) — это багаж, а не ручная кладь.
 При прилёте около 5 утра и раньше жильё нужно с предыдущей ночи; при прилёте около 6 утра по умолчанию
@@ -72,7 +73,8 @@ export const TOOLS = [
         "Ищет предложения в снимке данных по компоненту поездки, городам, датам и ограничениям запроса. " +
         'Пример: { component: "lodging", to: "Екатеринбург", checkIn: "2026-09-22", maxDistanceKm: 5 }. ' +
         "Жёсткие ограничения (цена, расстояние) задавай прямо здесь, а не отсеивай результат на глаз. " +
-        "Возвращает список предложений с ценами и условиями. Для суммы пакета используй price_package.",
+        "Возвращает список предложений с ценами и условиями. Для суммы пакета используй price_package. " +
+        "Мест под цель поездки здесь нет — для них find_places.",
       parameters: {
         type: "object",
         properties: {
@@ -81,8 +83,9 @@ export const TOOLS = [
             enum: ["transport_out", "transport_back", "lodging", "local_transport", "day_plan"],
             description: "Часть пакета поездки",
           },
-          from: { type: "string", description: "Город отправления (для транспорта)" },
-          to: { type: "string", description: "Город назначения (для транспорта)" },
+          from: { type: "string", description: "Город отправления (для транспорта), по-русски: «Москва», не «Moscow»" },
+          to: { type: "string", description: "Город по-русски: для транспорта — назначения, для жилья, местного транспорта и плана по дням — город поездки" },
+          city: { type: "string", description: "То же, что to, — удобно для жилья, местного транспорта и плана по дням" },
           date: { type: "string", description: "Дата сегмента, ISO YYYY-MM-DD (для транспорта)" },
           checkIn: { type: "string", description: "Дата заезда, ISO YYYY-MM-DD (для жилья)" },
           nights: { type: "integer", minimum: 1, description: "Число ночей (для жилья)" },
@@ -314,8 +317,8 @@ export const TOOLS = [
           options: {
             type: "array",
             items: { type: "string" },
-            minItems: 2,
-            description: "Готовые варианты ответа",
+            minItems: 0,
+            description: "Готовые варианты ответа, от двух; без вариантов — только с allowFreeText: true (например, «из какого города вылет»)",
           },
           allowFreeText: { type: "boolean", description: "Разрешить ответ вне предложенных вариантов" },
         },
@@ -342,16 +345,48 @@ function availableFor(snapshot, component) {
   return [...seen].slice(0, 12);
 }
 
+// Короткая строка о предложении для summary. Summary переживает сжатие истории (compactHistory), а полный
+// список offers — нет: без id в summary агент после каждого уточнения заново искал всё
+// (диагностика 2026-09-14: в Ханчжоу пять одинаковых поисков подряд после ответа пользователя).
+const BRIEF_LIMIT = 8;
+function offerBrief(o) {
+  const when = o.priceCovers?.date ?? (o.priceCovers?.checkIn ? `заезд ${o.priceCovers.checkIn}, ${o.priceCovers.nights} н.` : null);
+  const price = typeof o.price?.amount === "number" ? `${o.price.amount} ${o.price.currency ?? ""}`.trim() : null;
+  const details = [when, price].filter(Boolean).join(", ");
+  return details ? `${o.id} (${details})` : o.id;
+}
+const briefList = (offers) =>
+  offers.slice(0, BRIEF_LIMIT).map(offerBrief).join("; ") + (offers.length > BRIEF_LIMIT ? `; и ещё ${offers.length - BRIEF_LIMIT}` : "");
+
 export function searchOffersTool(snapshot, args) {
-  const offers = searchOffers(snapshot, args ?? {});
+  // Город жилья и плана модель часто называет `city` — это тот же фильтр, что `to`.
+  const query = { ...(args ?? {}) };
+  if (query.city !== undefined) {
+    if (query.to === undefined) query.to = query.city;
+    delete query.city;
+  }
+  const offers = searchOffers(snapshot, query);
   if (offers.length === 0) {
-    const available = availableFor(snapshot, args?.component);
+    // Чаще всего пусто из-за даты или числа ночей: событие 22-го, а рейс вылетает 19-го. Показываем, что есть
+    // без них, — жёсткие ограничения (цена, расстояние, пляж) не снимаем (диагностика 2026-09-14).
+    const { date, checkIn, nights, ...hard } = query;
+    const relaxed = date !== undefined || checkIn !== undefined || nights !== undefined ? searchOffers(snapshot, hard) : [];
+    if (relaxed.length > 0) {
+      return {
+        status: "warning",
+        summary: `На эти даты или число ночей предложений нет; без них есть: ${briefList(relaxed)}`,
+        next: "Выбери из этих предложений подходящее по условиям запроса и не повторяй тот же поиск; если даты расходятся с запросом — это повод для одного уточнения",
+        offers: relaxed,
+      };
+    }
+    const available = availableFor(snapshot, query.component);
     return {
       status: "warning",
       summary:
         "По заданным условиям предложений в снимке нет" +
         (available.length > 0 ? `; в снимке есть: ${available.join("; ")}` : ""),
       next:
+        "Названия городов бери ровно как в списке «в снимке есть» — по-русски; тот же поиск с теми же полями вернёт то же. " +
         "Повтори поиск с минимумом полей — только component и город (to): даты, цены и расстояния " +
         "отсекают сильнее, чем кажется. Если и тогда пусто — проверь nearby_dates, и только потом спрашивай пользователя",
       offers: [],
@@ -360,8 +395,8 @@ export function searchOffersTool(snapshot, args) {
   }
   return {
     status: "ok",
-    summary: `Найдено предложений: ${offers.length}`,
-    next: "Выбери подходящие id и передай их в price_package, чтобы посчитать сумму",
+    summary: `Найдено предложений: ${offers.length} — ${briefList(offers)}`,
+    next: "Выбери подходящие id и передай их в price_package. Эти id останутся в истории — после ответа пользователя повторно не ищи",
     offers,
   };
 }
@@ -638,10 +673,10 @@ function askUserTool(args, askUserCount) {
     ? args.options.filter((o) => typeof o === "string" && o.trim() !== "")
     : [];
 
-  if (!question || options.length < 2) {
+  if (!question || (options.length < 2 && args?.allowFreeText !== true)) {
     return {
       status: "error",
-      summary: "ask_user требует непустой question и минимум 2 options",
+      summary: "ask_user требует непустой question и минимум 2 options — или allowFreeText: true для свободного ответа",
       next: "Повтори вызов с question и списком из 2+ вариантов ответа; если вариантов нет — сформулируй ответ сам",
     };
   }

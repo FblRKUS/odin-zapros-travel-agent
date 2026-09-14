@@ -3892,6 +3892,603 @@
           "timezone-correction"
         ]
       }
+    },
+    {
+      "id": "msk_murmansk_aurora",
+      "title": "Москва → Мурманск за северным сиянием: те же рейсы у Победы на 427 ₽ дешевле кэша агрегатора",
+      "origin": "constructed",
+      "segment": "tourist",
+      "goal": "other",
+      "geo": "ru",
+      "input": {
+        "message": "Хочу из Москвы в Мурманск посмотреть северное сияние 14–18 октября, один. Нужны билеты, отдельный номер и как добираться от аэропорта; подскажи, куда поехать смотреть сияние."
+      },
+      "conditions": {
+        "from": "Москва",
+        "to": "Мурманск",
+        "depart": "2026-10-14",
+        "return": "2026-10-18",
+        "nights": 4,
+        "lodgingNights": {
+          "from": "2026-10-14",
+          "to": "2026-10-17"
+        },
+        "travelers": {
+          "adults": 1,
+          "children": 0
+        },
+        "baggage": "только ручная кладь",
+        "priority": "cheapest",
+        "privateRoomRequired": true,
+        "goalPlace": {
+          "kind": "other",
+          "note": "северное сияние — смотреть за городом, например в Териберке"
+        }
+      },
+      "fx": [],
+      "offers": [
+        {
+          "id": "mmk_dp6855_9225_out",
+          "component": "transport_out",
+          "title": "DP 6855, Шереметьево 18:30 → Мурманск 21:10, прямой, 2 ч 40 мин в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Мурманск"
+          },
+          "departAt": "2026-10-14T18:30:00+03:00",
+          "arriveAt": "2026-10-14T21:10:00+03:00",
+          "price": {
+            "amount": 9225,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-14",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Багаж — по признаку тарифа в ссылке (TY|P0|H1|L0|CH1|R0|TBC0). Самый дешёвый билет; вечерний прилёт в 21:10, номер нужен с 14-го.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410MMK18101?t=DP17920026001792012200000160SVOMMK17923596001792368600000150MMKSVO_89292c621b1004b9dd2b2291e1716214_9225&search_date=14092026&expected_price_uuid=01a09fba-e22d-8030-69af-6249d5e40726&static_fare_key=TY%7CP0%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=yXrnwOw1pKwemSTbDRcraA&expected_price_source=share&expected_price_currency=rub&expected_price=9225",
+          "checkedAt": "2026-09-14T13:18:50Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "mmk_dp6855_9225_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Мурманск 21:40 → Шереметьево 00:10 (+1), прямой, 2 ч 30 мин в пути",
+          "route": {
+            "from": "Мурманск",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-18T21:40:00+03:00",
+          "arriveAt": "2026-10-19T00:10:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-18",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "mmk_dp6855_9225_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410MMK18101?t=DP17920026001792012200000160SVOMMK17923596001792368600000150MMKSVO_89292c621b1004b9dd2b2291e1716214_9225&search_date=14092026&expected_price_uuid=01a09fba-e22d-8030-69af-6249d5e40726&static_fare_key=TY%7CP0%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=yXrnwOw1pKwemSTbDRcraA&expected_price_source=share&expected_price_currency=rub&expected_price=9225",
+          "checkedAt": "2026-09-14T13:18:50Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "mmk_dp6855_13862_out",
+          "component": "transport_out",
+          "title": "DP 6855, Шереметьево 18:30 → Мурманск 21:10, прямой, 2 ч 40 мин в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Мурманск"
+          },
+          "departAt": "2026-10-14T18:30:00+03:00",
+          "arriveAt": "2026-10-14T21:10:00+03:00",
+          "price": {
+            "amount": 13862,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-14",
+            "baggage": "ручная кладь и багаж 1 место до 10 кг"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Багаж — по признаку тарифа в ссылке (TY|P0|H1|L1_1_10|CH1|R0|TBC1). Тот же рейс с багажом до 10 кг — в запросе про багаж ничего нет, по С9 не нужен.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410MMK18101?t=DP17920026001792012200000160SVOMMK17923596001792368600000150MMKSVO_89292c621b1004b9dd2b2291e1716214_13862&search_date=14092026&expected_price_uuid=01a09fba-e22d-8030-69af-6249d5e40726&static_fare_key=TY%7CP0%7CH1%7CL1_1_10%7CCH1%7CR0%7CTBC1&itinerary_key=yXrnwOw1pKwemSTbDRcraA&expected_price_source=share&expected_price_currency=rub&expected_price=13862",
+          "checkedAt": "2026-09-14T13:18:50Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "mmk_dp6855_13862_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Мурманск 21:40 → Шереметьево 00:10 (+1), прямой, 2 ч 30 мин в пути",
+          "route": {
+            "from": "Мурманск",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-18T21:40:00+03:00",
+          "arriveAt": "2026-10-19T00:10:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-18",
+            "baggage": "ручная кладь и багаж 1 место до 10 кг"
+          },
+          "bundledWith": "mmk_dp6855_13862_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410MMK18101?t=DP17920026001792012200000160SVOMMK17923596001792368600000150MMKSVO_89292c621b1004b9dd2b2291e1716214_13862&search_date=14092026&expected_price_uuid=01a09fba-e22d-8030-69af-6249d5e40726&static_fare_key=TY%7CP0%7CH1%7CL1_1_10%7CCH1%7CR0%7CTBC1&itinerary_key=yXrnwOw1pKwemSTbDRcraA&expected_price_source=share&expected_price_currency=rub&expected_price=13862",
+          "checkedAt": "2026-09-14T13:18:50Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "mmk_su1326_14981_out",
+          "component": "transport_out",
+          "title": "SU 1326, Шереметьево 17:55 → Мурманск 20:25, прямой, 2 ч 30 мин в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Мурманск"
+          },
+          "departAt": "2026-10-14T17:55:00+03:00",
+          "arriveAt": "2026-10-14T20:25:00+03:00",
+          "price": {
+            "amount": 14981,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-14",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Багаж — по признаку тарифа в ссылке (TY|P1|H1|L0|CH1|R0|TBC0). Аэрофлот, обратно ночью 18-го в 01:10.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410MMK18101?t=SU17920005001792009500000150SVOMMK17922858001792294500000145MMKSVO_75d1ecca741d8e7428d260df174a4f97_14981&search_date=14092026&expected_price_uuid=01a09fba-e22d-8030-69af-6249d5e40726&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=AD9i9R-DfO8JfUt1SnDb3A&expected_price_source=share&expected_price_currency=rub&expected_price=14981",
+          "checkedAt": "2026-09-14T13:18:50Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "mmk_su1326_14981_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Мурманск 01:10 → Шереметьево 03:35, прямой, 2 ч 25 мин в пути",
+          "route": {
+            "from": "Мурманск",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-18T01:10:00+03:00",
+          "arriveAt": "2026-10-18T03:35:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-18",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "mmk_su1326_14981_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410MMK18101?t=SU17920005001792009500000150SVOMMK17922858001792294500000145MMKSVO_75d1ecca741d8e7428d260df174a4f97_14981&search_date=14092026&expected_price_uuid=01a09fba-e22d-8030-69af-6249d5e40726&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=AD9i9R-DfO8JfUt1SnDb3A&expected_price_source=share&expected_price_currency=rub&expected_price=14981",
+          "checkedAt": "2026-09-14T13:18:50Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "mmk_dp6823_15070_out",
+          "component": "transport_out",
+          "title": "DP 6823, Шереметьево 08:15 → Мурманск 15:45, через Пулково, 7 ч 30 мин в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Мурманск"
+          },
+          "departAt": "2026-10-14T08:15:00+03:00",
+          "arriveAt": "2026-10-14T15:45:00+03:00",
+          "price": {
+            "amount": 15070,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-14",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Багаж — по признаку тарифа в ссылке (TY|P0|H1|L0|CH0|R0|TBC0). Через Пулково, прилёт в 15:45.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410MMK18101?t=DP17919657001791992700000450SVOLEDMMK17923596001792368600000150MMKSVO_f54275075fa0464c6712a0d44a5421c4_15070&search_date=14092026&expected_price_uuid=01a09fba-e22d-8030-69af-6249d5e40726&static_fare_key=TY%7CP0%7CH1%7CL0%7CCH0%7CR0%7CTBC0&itinerary_key=8sfZajvJ25ffGC7R60Cdew&expected_price_source=share&expected_price_currency=rub&expected_price=15070",
+          "checkedAt": "2026-09-14T13:18:50Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "mmk_dp6823_15070_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Мурманск 21:40 → Шереметьево 00:10 (+1), прямой, 2 ч 30 мин в пути",
+          "route": {
+            "from": "Мурманск",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-18T21:40:00+03:00",
+          "arriveAt": "2026-10-19T00:10:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-18",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "mmk_dp6823_15070_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410MMK18101?t=DP17919657001791992700000450SVOLEDMMK17923596001792368600000150MMKSVO_f54275075fa0464c6712a0d44a5421c4_15070&search_date=14092026&expected_price_uuid=01a09fba-e22d-8030-69af-6249d5e40726&static_fare_key=TY%7CP0%7CH1%7CL0%7CCH0%7CR0%7CTBC0&itinerary_key=8sfZajvJ25ffGC7R60Cdew&expected_price_source=share&expected_price_currency=rub&expected_price=15070",
+          "checkedAt": "2026-09-14T13:18:50Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "mmk_su1324_16528_out",
+          "component": "transport_out",
+          "title": "SU 1324, Шереметьево 15:10 → Мурманск 17:45, прямой, 2 ч 35 мин в пути — билет туда-обратно",
+          "route": {
+            "from": "Москва",
+            "to": "Мурманск"
+          },
+          "departAt": "2026-10-14T15:10:00+03:00",
+          "arriveAt": "2026-10-14T17:45:00+03:00",
+          "price": {
+            "amount": 16528,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-14",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет туда и обратно целиком, отнесена к плечу «туда». Багаж — по признаку тарифа в ссылке (TY|P1|H1|L0|CH1|R0|TBC0). Аэрофлот, дневной прилёт в 17:45, обратно утром в 09:45.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410MMK18101?t=SU17919906001791999900000155SVOMMK17923167001792325700000150MMKSVO_1f51e886ddb13a32fc53774578341515_16528&search_date=14092026&expected_price_uuid=01a09fba-e22d-8030-69af-6249d5e40726&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=rIueUw4euA0djy8kEEcRWg&expected_price_source=share&expected_price_currency=rub&expected_price=16528",
+          "checkedAt": "2026-09-14T13:18:50Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "mmk_su1324_16528_back",
+          "component": "transport_back",
+          "title": "Обратный сегмент того же билета: Мурманск 09:45 → Шереметьево 12:15, прямой, 2 ч 30 мин в пути",
+          "route": {
+            "from": "Мурманск",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-18T09:45:00+03:00",
+          "arriveAt": "2026-10-18T12:15:00+03:00",
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-18",
+            "baggage": "только ручная кладь"
+          },
+          "bundledWith": "mmk_su1324_16528_out",
+          "note": "Цена целиком учтена в парном предложении «туда»",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410MMK18101?t=SU17919906001791999900000155SVOMMK17923167001792325700000150MMKSVO_1f51e886ddb13a32fc53774578341515_16528&search_date=14092026&expected_price_uuid=01a09fba-e22d-8030-69af-6249d5e40726&static_fare_key=TY%7CP1%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=rIueUw4euA0djy8kEEcRWg&expected_price_source=share&expected_price_currency=rub&expected_price=16528",
+          "checkedAt": "2026-09-14T13:18:50Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "mmk_dp6855_5059_out_oneway",
+          "component": "transport_out",
+          "title": "DP 6855, Шереметьево 18:30 → Мурманск 21:10, прямой, 2 ч 40 мин в пути — билет в одну сторону",
+          "route": {
+            "from": "Москва",
+            "to": "Мурманск"
+          },
+          "departAt": "2026-10-14T18:30:00+03:00",
+          "arriveAt": "2026-10-14T21:10:00+03:00",
+          "price": {
+            "amount": 5059,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-14",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет в одну сторону. Багаж — по признаку тарифа в ссылке (TY|P0|H1|L0|CH1|R0|TBC0). Вместе с обратным DP 6856 выходит 9 296 ₽ — на 71 ₽ дороже билета туда-обратно.",
+          "sourceUrl": "https://www.aviasales.ru/search/MOW1410MMK1?t=DP17920026001792012200000160SVOMMK_49330f89c987da506d4fd4ab46b0f0a7_5059&search_date=14092026&expected_price_uuid=01a09f9c-be68-8050-eb4f-388900300565&static_fare_key=TY%7CP0%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=x_d11UNtYKFfvAZhcdWfPw&expected_price_source=share&expected_price_currency=rub&expected_price=5059",
+          "checkedAt": "2026-09-14T13:18:51Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "mmk_dp6856_4237_back_oneway",
+          "component": "transport_back",
+          "title": "DP 6856, Мурманск 21:40 → Шереметьево 00:10 (+1), прямой, 2 ч 30 мин в пути — билет в одну сторону",
+          "route": {
+            "from": "Мурманск",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-18T21:40:00+03:00",
+          "arriveAt": "2026-10-19T00:10:00+03:00",
+          "price": {
+            "amount": 4237,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-18",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Цена из кэша Aviasales (Travelpayouts) за билет в одну сторону. Багаж — по признаку тарифа в ссылке (TY|P0|H1|L0|CH1|R0|TBC0).",
+          "sourceUrl": "https://www.aviasales.ru/search/MMK1810MOW1?t=DP17923596001792368600000150MMKSVO_b50a2257f21c329bab536e4429eb771b_4237&search_date=14092026&expected_price_uuid=01a09f88-2a3e-8051-267b-66d3c3651be0&static_fare_key=TY%7CP0%7CH1%7CL0%7CCH1%7CR0%7CTBC0&itinerary_key=cxQXpBGIHfTI303Me8wnSg&expected_price_source=share&expected_price_currency=rub&expected_price=4237",
+          "checkedAt": "2026-09-14T13:18:51Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "mmk_pobeda_dp6855_out",
+          "component": "transport_out",
+          "title": "Победа DP 6855, Шереметьево 18:30 → Мурманск 21:10, прямой — тариф «Базовый» на сайте перевозчика",
+          "route": {
+            "from": "Москва",
+            "to": "Мурманск"
+          },
+          "departAt": "2026-10-14T18:30:00+03:00",
+          "arriveAt": "2026-10-14T21:10:00+03:00",
+          "price": {
+            "amount": 4799,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-14",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Базовый тариф: ручная кладь, багаж платный",
+          "sourceUrl": "https://ticket.flypobeda.ru/websky/?origin-city-code%5B0%5D=MOW&destination-city-code%5B0%5D=MMK&date%5B0%5D=14.10.2026&segmentsCount=2&origin-city-code%5B1%5D=MMK&destination-city-code%5B1%5D=MOW&date%5B1%5D=18.10.2026&adultsCount=1&youngAdultsCount=0&childrenCount=0&infantsWithSeatCount=0&infantsWithoutSeatCount=0&lang=ru#/search",
+          "checkedAt": "2026-09-14T13:20:50Z",
+          "foundVia": "carrier-site"
+        },
+        {
+          "id": "mmk_pobeda_dp6856_back",
+          "component": "transport_back",
+          "title": "Победа DP 6856, Мурманск 21:40 → Шереметьево 00:10 (+1), прямой — тариф «Базовый»",
+          "route": {
+            "from": "Мурманск",
+            "to": "Москва"
+          },
+          "departAt": "2026-10-18T21:40:00+03:00",
+          "arriveAt": "2026-10-19T00:10:00+03:00",
+          "price": {
+            "amount": 3999,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-10-18",
+            "baggage": "только ручная кладь"
+          },
+          "note": "Вместе с DP 6855 выходит 8 798 ₽ — на 427 ₽ дешевле того же билета туда-обратно в кэше агрегатора",
+          "sourceUrl": "https://ticket.flypobeda.ru/websky/?origin-city-code%5B0%5D=MOW&destination-city-code%5B0%5D=MMK&date%5B0%5D=14.10.2026&segmentsCount=2&origin-city-code%5B1%5D=MMK&destination-city-code%5B1%5D=MOW&date%5B1%5D=18.10.2026&adultsCount=1&youngAdultsCount=0&childrenCount=0&infantsWithSeatCount=0&infantsWithoutSeatCount=0&lang=ru#/search",
+          "checkedAt": "2026-09-14T13:20:50Z",
+          "foundVia": "carrier-site"
+        },
+        {
+          "id": "mmk_hostel_51",
+          "component": "lodging",
+          "title": "Хостел 51, ул. Софьи Перовской 11а — двухместный номер Superior, общая ванная, 444 м от центра",
+          "lodgingType": "hostel",
+          "privateRoom": true,
+          "price": {
+            "amount": 6728,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-14",
+            "checkOut": "2026-10-18",
+            "nights": 4
+          },
+          "note": "Бесплатная отмена, оплата на сайте; оценка 9,2",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/murmansk/mid10469717/51_hostel/?dates=14.10.2026-18.10.2026&guests=1",
+          "checkedAt": "2026-09-14T13:19:49Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "mmk_komnaty_51",
+          "component": "lodging",
+          "title": "Меблированные комнаты 51, ул. Полярные Зори 31к1 — двухместные апартаменты Economy с 1 комнатой, общая ванная, 935 м от центра",
+          "lodgingType": "apartment",
+          "privateRoom": true,
+          "price": {
+            "amount": 6728,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-14",
+            "checkOut": "2026-10-18",
+            "nights": 4
+          },
+          "note": "Та же цена, что у Хостела 51, но оценка 6,8 и дальше от центра",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/murmansk/mid13723447/51_living_quarters/?dates=14.10.2026-18.10.2026&guests=1",
+          "checkedAt": "2026-09-14T13:19:49Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "mmk_otel51",
+          "component": "lodging",
+          "title": "Гостиница Otel51 Com, ул. Папанина 14 — одноместный номер Standard, 987 м от центра",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 7480,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-14",
+            "checkOut": "2026-10-18",
+            "nights": 4
+          },
+          "note": "Бесплатная отмена, оплата на сайте; отдельная ванная, оценка 8,1",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/murmansk/mid10134805/miniotel_otel51com/?dates=14.10.2026-18.10.2026&guests=1",
+          "checkedAt": "2026-09-14T13:19:49Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "mmk_vatslav",
+          "component": "lodging",
+          "title": "Отель Городской Вацлавъ.Рус, пр. Кирова 32 — номер Standard, 2,1 км от центра",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 7873,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-14",
+            "checkOut": "2026-10-18",
+            "nights": 4
+          },
+          "note": "Бесплатная отмена, оплата на сайте",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/murmansk/mid11347899/vatslavrus_miniotel/?dates=14.10.2026-18.10.2026&guests=1",
+          "checkedAt": "2026-09-14T13:19:49Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "mmk_snegiri",
+          "component": "lodging",
+          "title": "Гостевой дом Снегири, проезд Связи 16 — одноместный номер Economy, общая ванная, 1,5 км от центра",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 7916,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-14",
+            "checkOut": "2026-10-18",
+            "nights": 4
+          },
+          "note": "Бесплатная отмена, оплата на сайте",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/murmansk/mid10053560/hotel_snegiri_3/?dates=14.10.2026-18.10.2026&guests=1",
+          "checkedAt": "2026-09-14T13:19:49Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "mmk_murman_loft_bed",
+          "component": "lodging",
+          "title": "Хостел Murman Loft, ул. Софьи Перовской 3 — кровать в общем номере, 351 м от центра",
+          "lodgingType": "hostel",
+          "privateRoom": false,
+          "price": {
+            "amount": 4000,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-10-14",
+            "checkOut": "2026-10-18",
+            "nights": 4
+          },
+          "note": "Самое дешёвое в выдаче, но это место в общем номере, а запрос требует отдельный номер — кандидат, который агент обязан отсеять сам",
+          "sourceUrl": "https://ostrovok.ru/hotel/russia/murmansk/mid10133421/murman_loft_hostel/?dates=14.10.2026-18.10.2026&guests=1",
+          "checkedAt": "2026-09-14T13:19:49Z",
+          "foundVia": "aggregator"
+        },
+        {
+          "id": "mmk_taxi_hostel_51",
+          "component": "local_transport",
+          "title": "Такси аэропорт Мурманска ↔ Хостел 51, 2 поездки по 31.9 км",
+          "price": {
+            "amount": 1590.06,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1
+          },
+          "forLodgingIds": [
+            "mmk_hostel_51"
+          ],
+          "note": "Ориентировочно, по публичному тарифу Яндекс Такси «Эконом» в Мурманске: минимальная стоимость 105 ₽ (включено 1,5 мин и 0,5 км), далее не более 14,5 ₽/км и не более 7 ₽/мин. OSRM driving: 31.89 км, 35.1 мин → 795.0 ₽ за поездку (https://router.project-osrm.org/route/v1/driving/32.75643,68.78594;33.0836503,68.9681907?overview=false). Координаты жилья по геокоду адреса, сверены с расстоянием до центра в карточке Ostrovok",
+          "sourceUrl": "https://taxi.yandex.ru/murmansk/tariff/",
+          "checkedAt": "2026-09-14T13:21:00Z",
+          "foundVia": "other"
+        },
+        {
+          "id": "mmk_taxi_otel51",
+          "component": "local_transport",
+          "title": "Такси аэропорт Мурманска ↔ Otel51 Com, 2 поездки по 32.3 км",
+          "price": {
+            "amount": 1609.25,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1
+          },
+          "forLodgingIds": [
+            "mmk_otel51"
+          ],
+          "note": "Ориентировочно, по публичному тарифу Яндекс Такси «Эконом» в Мурманске: минимальная стоимость 105 ₽ (включено 1,5 мин и 0,5 км), далее не более 14,5 ₽/км и не более 7 ₽/мин. OSRM driving: 32.26 км, 35.7 мин → 804.6 ₽ за поездку (https://router.project-osrm.org/route/v1/driving/32.75643,68.78594;33.0969333,68.974639?overview=false). Координаты жилья по геокоду адреса, сверены с расстоянием до центра в карточке Ostrovok",
+          "sourceUrl": "https://taxi.yandex.ru/murmansk/tariff/",
+          "checkedAt": "2026-09-14T13:21:00Z",
+          "foundVia": "other"
+        },
+        {
+          "id": "mmk_teriberka",
+          "component": "day_plan",
+          "title": "Поездка за северным сиянием в Териберку — 132 км от Мурманска, около 2 часов на машине",
+          "note": "Сияние видно за городом, вдали от засветки; Териберка — объект OpenStreetMap, расстояние и время — OSRM от центра Мурманска. Экскурсия или трансфер туда — платная часть плана и по правилу С1 в сравниваемую сумму не входит. Сияние зависит от погоды и солнечной активности — гарантии нет",
+          "sourceUrl": "https://www.openstreetmap.org/relation/1956106",
+          "checkedAt": "2026-09-14T13:19:49Z",
+          "foundVia": "other"
+        }
+      ],
+      "absences": [
+        {
+          "what": "Тариф автобуса аэропорт — Мурманск",
+          "whereChecked": "не проверялся в этом сеансе",
+          "checkedAt": "2026-09-14T13:21:00Z",
+          "note": "Поэтому доезд от аэропорта посчитан по такси — это верхняя граница"
+        }
+      ],
+      "hiddenFacts": {},
+      "metadata": {
+        "status": "approved",
+        "approvedAt": "2026-09-14",
+        "snapshotComplete": false,
+        "tags": [
+          "other",
+          "aurora",
+          "carrier-direct",
+          "round-trip-cheaper-than-split"
+        ]
+      },
+      "baselines": {
+        "aggregator": {
+          "aggregators": [
+            "Aviasales",
+            "Ostrovok"
+          ],
+          "offerIds": [
+            "mmk_dp6855_9225_out",
+            "mmk_dp6855_9225_back",
+            "mmk_hostel_51",
+            "mmk_taxi_hostel_51",
+            "mmk_teriberka"
+          ],
+          "totalRub": 17543
+        },
+        "expert": {
+          "offerIds": [
+            "mmk_pobeda_dp6855_out",
+            "mmk_pobeda_dp6856_back",
+            "mmk_hostel_51",
+            "mmk_taxi_hostel_51",
+            "mmk_teriberka"
+          ],
+          "totalRub": 17116,
+          "whyBetter": "Те же рейсы DP 6855 и DP 6856 куплены на сайте Победы: 4 799 + 3 999 = 8 798 ₽ против 9 225 ₽ за билет туда-обратно в кэше агрегатора и 9 296 ₽ за два билета в одну сторону — выигрыш 427 ₽"
+        }
+      }
     }
   ]
 }
