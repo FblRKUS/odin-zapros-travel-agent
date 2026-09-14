@@ -13,6 +13,7 @@
 import { searchOffers, priceRub } from "./snapshot.mjs";
 import { pricePackage, comparePackages } from "./pricing.mjs";
 import { routeCost, departureBoard, nearbyDates, placesForGoal, PLACE_GOALS, DAY_MS } from "./sources.mjs";
+import { liveFlights } from "./live.mjs";
 
 // Защита от зацикливания, а не норма. Цель PRD «полный пакет не больше чем за 3 уточнения» мерит прогон
 // (scenarios/eval.mjs). Жёсткий запрет на четвёртый вопрос заставлял агента угадывать там, где по правилам
@@ -42,6 +43,9 @@ ask_user; спрашивай только то, что действительн�
 между номером с общей и со своей ванной выбирай по цене, если пользователь не просил иного.
 Если о багаже в запросе ничего не сказано, подбирай билеты с ручной кладью и не трать на это уточнение (С9);
 своё снаряжение (скалолазное и т. п.) — это багаж, а не ручная кладь.
+Снимок — только заранее собранные эталонные маршруты. Если нужного маршрута в нём нет, ищи билеты через
+search_flights_live: город назначения не указывай, если пользователю подходит любое направление; «в другую страну» — abroadOnly.
+Не предлагай вылет из другого города, если пользователь не говорил, что может туда добраться.
 Дату и время прилёта бери из найденного билета — у пользователя их не спрашивай, он их не знает.
 «(+1)» в названии рейса значит прилёт на следующий день. Ночь накануне — ночь перед датой прилёта:
 прилёт 15-го в 04:55 — это ночь с 14-го на 15-е.
@@ -315,6 +319,30 @@ export const TOOLS = [
   {
     type: "function",
     function: {
+      name: "search_flights_live",
+      description:
+        "Живой поиск авиабилетов в одну сторону — для маршрутов, которых нет в снимке. Источник — кэш поисков Aviasales " +
+        "(Travelpayouts): цене бывает до двух суток, в предложении есть дата обновления кэша. Город назначения можно не " +
+        "указывать — тогда найдутся самые дешёвые направления. Найденные id передавай в price_package.",
+      parameters: {
+        type: "object",
+        properties: {
+          from: { type: "string", description: "Город вылета по-русски, как назвал пользователь" },
+          to: { type: "string", description: "Город назначения по-русски; не указывай, если подходит любое направление" },
+          date: { type: "string", description: "Первый день вылета, YYYY-MM-DD" },
+          dateTo: { type: "string", description: "Последний день вылета, YYYY-MM-DD, не дальше недели от date; для одного дня не указывай" },
+          component: { type: "string", enum: ["transport_out", "transport_back"], description: "Туда или обратно; по умолчанию туда" },
+          abroadOnly: { type: "boolean", description: "Только в другую страну — например, чтобы выехать из страны для визарана" },
+          directOnly: { type: "boolean", description: "Только прямые рейсы" },
+        },
+        required: ["from", "date"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "ask_user",
       description:
         "Задаёт пользователю один уточняющий вопрос с готовыми вариантами ответа и завершает текущий ход — " +
@@ -474,7 +502,11 @@ export function pricePackageTool(snapshot, args) {
   const hasProblems = result.problems.length > 0;
   // Полноту считает код: живой прогон 2026-09-14 четыре раза из девяти отдал пакет без плана
   // по дням — у плана нет цены, и по сумме модель не замечала, что его нет.
-  const missing = result.missing ?? [];
+  // Живой маршрут: жильё, местный транспорт и план живыми источниками пока не ищутся — это не ошибка
+  // пакета, а то, что надо прямо назвать пользователю.
+  const live = (snapshot?.offers ?? []).some((o) => o.live && args?.offerIds?.includes(o.id));
+  const missing = live ? [] : result.missing ?? [];
+  const absent = live ? result.missing ?? [] : [];
   const night = nightBeforeCheck(snapshot, args?.offerIds, args?.nightBeforeAnswered === true);
   return {
     status: hasProblems || missing.length > 0 || night ? "warning" : "ok",
@@ -482,7 +514,8 @@ export function pricePackageTool(snapshot, args) {
       `Пакет: ${Math.round(result.totalRub)} ₽ (${result.breakdown.length} позиций)` +
       (hasProblems ? ", есть проблемы — смотри problems" : "") +
       (missing.length > 0 ? `; не хватает частей: ${missing.join(", ")}` : "") +
-      (night ? `; ${night.summary}` : ""),
+      (night ? `; ${night.summary}` : "") +
+      (absent.length > 0 ? `; маршрут вне снимка, в пакете нет: ${absent.join(", ")}` : ""),
     next: hasProblems
       ? "Исправь каждую проблему и обязательно повтори price_package. Если указан bundledWith, добавь парный id в offerIds; не выдавай пакет с problems как готовый"
       : missing.length > 0
@@ -490,7 +523,10 @@ export function pricePackageTool(snapshot, args) {
           "План по дням (day_plan) — тоже предложение снимка, его id нужен в offerIds даже без цены; местный транспорт — предложение с ценой или с notNeededReason"
         : night
           ? night.next
-          : "Используй totalRub и breakdown в ответе пользователю (С1)",
+          : absent.length > 0
+            ? `Скажи пользователю прямо, чего нет в пакете (${absent.join(", ")}): для маршрутов вне снимка это пока не ищется. ` +
+              "Цены билетов — из кэша: назови дату обновления кэша и скажи, что перед покупкой цену надо проверить по ссылке"
+            : "Используй totalRub и breakdown в ответе пользователю (С1)",
     ...result,
   };
 }
@@ -498,6 +534,51 @@ export function pricePackageTool(snapshot, args) {
 // Собранный пакет для показа пользователю. Расчёт знает суммы, но не знает,
 // когда цену проверяли и где её посмотреть, — а без этого пакет непроверяем
 // и метрика проверяемости из PRD не выполняется. Дополняем из снимка.
+// Живые билеты — в памяти процесса: price_package, compare_packages и карточка находят их по id,
+// как предложения снимка. После перезапуска сервера id пропадают, и агент ищет заново.
+// ponytail: общий Map на процесс с пределом; хранить по сессиям — если сессий станет много.
+const LIVE_OFFERS_LIMIT = 2000;
+const liveOffers = new Map();
+
+export function withLiveOffers(snapshot) {
+  return liveOffers.size === 0 ? snapshot : { ...snapshot, offers: [...(snapshot?.offers ?? []), ...liveOffers.values()] };
+}
+
+export async function searchFlightsLiveTool(args) {
+  const result = await liveFlights(args ?? {});
+  if (result.problem) {
+    return {
+      status: "error",
+      summary: result.say,
+      next:
+        "Проверь город по-русски и даты YYYY-MM-DD и повтори один раз; если снова не выйдет — скажи пользователю, " +
+        "что живой поиск билетов сейчас не ответил",
+      problem: result.problem,
+    };
+  }
+  for (const o of result.offers) liveOffers.set(o.id, o);
+  while (liveOffers.size > LIVE_OFFERS_LIMIT) liveOffers.delete(liveOffers.keys().next().value);
+  const where = `${result.origin.name} → ${result.destination?.name ?? "любое направление"}, ${result.days.join(", ")}`;
+  if (result.offers.length === 0) {
+    return {
+      status: "warning",
+      summary: `Живой поиск: билетов нет (${where})`,
+      next: "Попробуй соседние даты или поиск без города назначения; варианты не выдумывай",
+    };
+  }
+  const shown = result.offers.slice(0, BRIEF_LIMIT);
+  return {
+    status: "ok",
+    summary:
+      `Живой поиск (${where}), найдено ${result.offers.length}: ` +
+      shown.map((o) => `${o.id}: ${o.title}, ${o.price.amount} ₽, ${o.priceCovers.baggage}`).join("; ") +
+      (result.offers.length > shown.length ? `; и ещё ${result.offers.length - shown.length}` : ""),
+    next:
+      "Выбери подходящие id и передай в price_package. Цены — из кэша поисков: назови пользователю дату обновления кэша " +
+      "и скажи, что перед покупкой цену надо проверить по ссылке",
+  };
+}
+
 export function buildPackage(snapshot, result) {
   if (!result || !Array.isArray(result.breakdown) || result.breakdown.length === 0) return null;
   const byId = new Map((snapshot?.offers ?? []).map((o) => [o.id, o]));
@@ -816,7 +897,7 @@ async function dispatchTool(name, args, snapshot, askUserCount) {
     case "search_offers":
       return searchOffersTool(snapshot, args);
     case "price_package":
-      return pricePackageTool(snapshot, args);
+      return pricePackageTool(withLiveOffers(snapshot), args);
     case "route_cost":
       return routeCostTool(args);
     case "nearby_dates":
@@ -826,7 +907,9 @@ async function dispatchTool(name, args, snapshot, askUserCount) {
     case "find_places":
       return findPlacesTool(args);
     case "compare_packages":
-      return comparePackagesTool(snapshot, args);
+      return comparePackagesTool(withLiveOffers(snapshot), args);
+    case "search_flights_live":
+      return searchFlightsLiveTool(args);
     case "ask_user":
       return askUserTool(args, askUserCount);
     default:
@@ -848,6 +931,7 @@ const TOOL_PROGRESS = {
   departure_board: "Смотрю табло вылета",
   find_places: "Подбираю места под цель поездки",
   compare_packages: "Сравниваю варианты",
+  search_flights_live: "Ищу билеты в живом источнике",
   ask_user: "Формулирую уточняющий вопрос",
 };
 
@@ -1072,7 +1156,8 @@ export async function runTurn({
     let assistantMessage;
     try {
       assistantMessage = await chat({
-        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...convo],
+        // Дата нужна для запросов вида «до 16.09»: без неё модель не знает ни года, ни сегодняшнего дня.
+        messages: [{ role: "system", content: `${SYSTEM_PROMPT}\n\nСегодня ${new Date().toISOString().slice(0, 10)}.` }, ...convo],
         tools: TOOLS,
         onDelta: (delta) => {
           // Рассуждение приходит по токену. Сыпать по событию на каждый кусок нельзя:
@@ -1143,7 +1228,7 @@ export async function runTurn({
       // Запоминаем последний удавшийся расчёт: именно он поедет в финальное событие,
       // иначе пользователь увидит только текст ответа без проверяемого пакета.
       if (name === "price_package" && result.status !== "error") {
-        lastPackage = buildPackage(snapshot, result) ?? lastPackage;
+        lastPackage = buildPackage(withLiveOffers(snapshot), result) ?? lastPackage;
       }
 
       if (name === "ask_user" && result.status === "ok") {

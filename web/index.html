@@ -379,6 +379,13 @@ function fmtMoney(amount, currency){
   }
 }
 
+// У живых билетов вместо времени проверки — дата обновления кэша без часов (решение автора 2026-09-14).
+function stampText(checkedAt){
+  return /^\d{4}-\d{2}-\d{2}$/.test(checkedAt ?? '')
+    ? `кэш обновлён ${checkedAt.slice(8, 10)}.${checkedAt.slice(5, 7)}`
+    : `проверено ${fmtChecked(checkedAt)}`;
+}
+
 function fmtChecked(iso){
   try{
     return new Intl.DateTimeFormat('ru-RU', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }).format(new Date(iso));
@@ -564,7 +571,7 @@ function renderLedger(pkg){
       el('span', { class:'price', text: p.priceText ?? fmtMoney(p.amount, p.currency) }),
     ]);
     const check = el('div', { class:'check' }, [
-      el('span', { class:'stamp', text: `проверено ${fmtChecked(p.checkedAt)}` }),
+      el('span', { class:'stamp', text: stampText(p.checkedAt) }),
       el('a', { href:p.sourceUrl, target:'_blank', rel:'noopener noreferrer', text:'проверить сейчас ↗' }),
     ]);
     return el('div', { class:'ledger-row' }, [r1, check]);

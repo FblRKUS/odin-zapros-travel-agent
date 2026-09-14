@@ -24,7 +24,14 @@ import {
   validateToolArgs,
   compactHistory,
 } from "./agent.mjs";
-import { ASK_USER_GUARD, defaultChat, searchOffersTool as searchOffersToolForRounds } from "./agent.mjs";
+import {
+  ASK_USER_GUARD,
+  buildPackage,
+  defaultChat,
+  searchFlightsLiveTool,
+  searchOffersTool as searchOffersToolForRounds,
+  withLiveOffers,
+} from "./agent.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const referencePath = join(here, "..", "scenarios", "reference-v1.json");
@@ -339,8 +346,8 @@ await test("nearbyDatesTool: невалидный lodgingOfferId — валов�
 
 // ==================== 2. Форма схем инструментов ====================
 
-await test("TOOLS: восемь инструментов с ожидаемыми именами", () => {
-  assert.equal(TOOLS.length, 8);
+await test("TOOLS: девять инструментов с ожидаемыми именами", () => {
+  assert.equal(TOOLS.length, 9);
   assert.deepEqual(
     TOOLS.map((t) => t.function.name).sort(),
     [
@@ -351,6 +358,7 @@ await test("TOOLS: восемь инструментов с ожидаемыми
       "nearby_dates",
       "price_package",
       "route_cost",
+      "search_flights_live",
       "search_offers",
     ].sort(),
   );
@@ -368,7 +376,7 @@ await test("runTurn: системный промпт агента, а не чу�
   });
   assert.equal(r.reply, "Привет!");
   assert.equal(calls[0][0].role, "system");
-  assert.equal(calls[0][0].content, SYSTEM_PROMPT);
+  assert.ok(calls[0][0].content.startsWith(SYSTEM_PROMPT), "системное сообщение — наш промпт, к нему дописана только сегодняшняя дата");
   assert.equal(calls[0].filter((m) => m.role === "system").length, 1);
 });
 
@@ -638,4 +646,44 @@ test("runTurn повторяет раунд при пустом ответе м�
   const silent = await runTurn({ userText: "Привет", snapshot: snap, chat: async () => ({ role: "assistant", content: "  " }) });
   assert.match(silent.reply, /пустотой/);
   assert.ok(silent.problems.some((p) => /пустой ответ/.test(p)));
+});
+
+test("живой билет находится по id в расчёте пакета и в карточке", async () => {
+  const realFetch = globalThis.fetch;
+  const realToken = process.env.TRAVELPAYOUTS_TOKEN;
+  process.env.TRAVELPAYOUTS_TOKEN = "тест";
+  const reply = (body) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+  const local = (h, m) => Date.UTC(2026, 8, 15, h, m) / 1000;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.startsWith("https://autocomplete.travelpayouts.com/")) return reply([{ code: "TAS", name: "Ташкент", country_code: "UZ" }]);
+    if (u.endsWith("/data/ru/cities.json")) return reply([{ code: "ALA", name: "Алматы", country_code: "KZ" }]);
+    return reply({
+      success: true,
+      data: [
+        {
+          origin: "TAS", destination: "ALA", airline: "HY", flight_number: "761", price: 6100, transfers: 0, duration: 90, duration_to: 90,
+          departure_at: "2026-09-15T08:00:00+05:00",
+          link: `/search/TAS1509ALA1?t=HY${local(8, 0)}${local(9, 30)}000090TASALA_x_6100&search_date=14092026&static_fare_key=TY%7CP1%7CH1%7CL0`,
+        },
+      ],
+    });
+  };
+  try {
+    const found = await searchFlightsLiveTool({ from: "Ташкент", date: "2026-09-15", abroadOnly: true });
+    assert.equal(found.status, "ok");
+    const id = found.summary.match(/live_out_\S+?(?=:)/)?.[0];
+    assert.ok(id, "id живого билета — в summary, которое переживает сжатие истории");
+
+    const snap = withLiveOffers(loadSnapshot());
+    const priced = pricePackageTool(snap, { offerIds: [id] });
+    assert.equal(priced.status, "ok", "для маршрута вне снимка отсутствие жилья — не ошибка пакета");
+    assert.equal(priced.totalRub, 6100);
+    assert.match(priced.next, /чего нет в пакете/);
+    assert.match(buildPackage(snap, priced).breakdown[0].sourceUrl, /aviasales\.ru\/search\/TAS1509ALA1/);
+  } finally {
+    globalThis.fetch = realFetch;
+    if (realToken === undefined) delete process.env.TRAVELPAYOUTS_TOKEN;
+    else process.env.TRAVELPAYOUTS_TOKEN = realToken;
+  }
 });
