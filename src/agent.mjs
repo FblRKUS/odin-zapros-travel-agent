@@ -631,7 +631,9 @@ export async function searchTransportLiveTool(args) {
     status: "ok",
     summary:
       `Живое расписание (${where}), вариантов ${result.offers.length}: ` +
-      shown.map((o) => `${o.id}: ${o.title}, ${o.price ? `${o.price.amount} ${o.price.currency}` : "цена неизвестна"}`).join("; ") +
+      shown
+        .map((o) => `${o.id}: ${o.title}, ${o.price ? `${o.price.amount} ${o.price.currency}` : "цена неизвестна"}${o.priceClasses ? ` — ${o.priceClasses}` : ""}`)
+        .join("; ") +
       (result.offers.length > shown.length ? `; и ещё ${result.offers.length - shown.length}` : "") +
       `. Расписание: ${result.offers[0].sourceUrl}`,
     next:

@@ -1,7 +1,7 @@
 // Самопроверка живого источника билетов на подменённом fetch — без сети и настоящего токена.
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { liveFlights, liveSchedule } from "./live.mjs";
+import { liveFlights, liveSchedule, trainTariffsFrom } from "./live.mjs";
 
 const originalFetch = globalThis.fetch;
 const originalEnv = { TRAVELPAYOUTS_TOKEN: process.env.TRAVELPAYOUTS_TOKEN, YANDEX_RASP_API_KEY: process.env.YANDEX_RASP_API_KEY };
@@ -69,7 +69,34 @@ test("liveFlights: сбой источника цен — данными, а н�
   assert.ok(r.say);
 });
 
-test("liveSchedule: поезд между городами разных стран из Яндекс Расписаний, без цены — price null", async () => {
+test("trainTariffsFrom: тарифы поездов из состояния страницы и ответов api/batch — одним обходом", () => {
+  // Формы сняты с rasp.yandex.ru 2026-09-14: прямой поезд — data[2].data.trainTariffs.segments, рядом календарь цен по датам.
+  const dep = "2026-10-28T09:41:00+00:00";
+  const batch = {
+    data: [
+      { data: { forward: { dates: [{ price: { value: 899.1, currency: "RUB" } }] } } },
+      {
+        data: {
+          trainTariffs: {
+            segments: [
+              {
+                number: "001Ь",
+                departure: dep,
+                tariffs: { classes: { sitting: { price: { value: 972.22, currency: "RUB" }, seats: 71 }, suite: { price: { value: 3246.79, currency: "RUB" }, seats: 24 } } },
+              },
+            ],
+          },
+        },
+      },
+    ],
+  };
+  const state = { segments: [{ thread: { number: "305Ф" }, departure: "2026-10-27T19:32:00+00:00", tariffs: { classes: {} } }] };
+  const found = trainTariffsFrom(state, trainTariffsFrom(batch));
+  assert.equal(found.size, 1, "календарь цен и сегмент без тарифов — не поезда с ценой");
+  assert.deepEqual(found.get(`001Ь|${Date.parse(dep)}`).map((c) => [c.name, c.amount, c.seats]), [["sitting", 972.22, 71], ["suite", 3246.79, 24]]);
+});
+
+test("liveSchedule: поезд между городами разных стран, цена — со страницы Расписаний", async () => {
   process.env.YANDEX_RASP_API_KEY = "секретный-ключ";
   globalThis.fetch = async (url) => {
     const u = String(url);
@@ -95,12 +122,33 @@ test("liveSchedule: поезд между городами разных стра
     });
   };
 
-  const r = await liveSchedule({ from: "Ташкент", to: "Шымкент", date: "2026-09-15" });
+  // Сборщик цен со страницы подменяем: тест не запускает браузер.
+  const asked = [];
+  const tariffs = new Map([
+    [`001Ь|${Date.parse("2026-09-15T14:41:00+05:00")}`, [
+      { name: "compartment", amount: 2833.2, currency: "RUB", seats: 215 },
+      { name: "sitting", amount: 1364.32, currency: "RUB", seats: 64 },
+    ]],
+  ]);
+  const r = await liveSchedule(
+    { from: "Ташкент", to: "Шымкент", date: "2026-09-15" },
+    { trainTariffs: async (q) => (asked.push(q), { tariffs }) },
+  );
   assert.equal(r.problem, undefined);
   assert.equal(r.offers.length, 1, "вариант с пересадкой без нитки в предложение не превращаем");
   const [train] = r.offers;
   assert.equal(train.transport, "train");
-  assert.equal(train.price, null, "цену Расписания не дали — не выдумываем");
+  assert.deepEqual(asked, [{ fromCode: "c10335", toCode: "c22176", date: "2026-09-15" }]);
+  assert.deepEqual(train.price, { amount: 1364.32, currency: "RUB" }, "цена поезда — самый дешёвый класс");
+  assert.match(train.priceClasses, /купе от 2833 ₽ \(мест: 215\), сидячие от 1364 ₽ \(мест: 64\)/);
+
+  // Страница не отдала цену — не выдумываем, а честно пишем почему.
+  const failed = await liveSchedule(
+    { from: "Ташкент", to: "Шымкент", date: "2026-09-15" },
+    { trainTariffs: async () => ({ problem: "страница цен поездов: timeout" }) },
+  );
+  assert.equal(failed.offers[0].price, null);
+  assert.match(failed.offers[0].note, /цену со страницы снять не удалось/);
   assert.match(train.title, /поезд 001Ь «Ташкент — Алматы», Ташкент-Центральный 14:41 → Шымкент 21:05, 6 ч 24 мин/);
   assert.match(train.sourceUrl, /fromId=c10335&toId=c22176&when=2026-09-15/);
   assert.ok(!train.sourceUrl.includes("секретный-ключ"), "ключ API не попадает в ссылку для пользователя");

@@ -25,9 +25,12 @@ async function findCity(name) {
   const r = await getJson(`${PLACES_URL}?term=${encodeURIComponent(name)}&locale=ru&types[]=city`);
   if (r.problem) return { problem: `автоподсказка городов: ${r.problem}` };
   const c = Array.isArray(r.json) ? r.json[0] : null;
-  if (!c?.code) return { problem: `город «${name}» не найден` };
+  if (!c?.code) return { problem: `город «${name}» не найден`, notFound: true };
   return { code: c.code, name: c.name ?? name, countryCode: c.country_code ?? null, coordinates: c.coordinates ?? null };
 }
+
+// Сбой сети — не «города нет»: иначе агент скажет пользователю, что Ташкента не существует.
+const citySay = (r, name) => (r.notFound ? `Не нашёл город «${name}».` : "Справочник городов сейчас не ответил — повтори чуть позже.");
 
 // Справочник городов (~3,5 МБ) грузим один раз на процесс: в ответе с ценами у назначения
 // есть только код, а для визарана нужно знать страну.
@@ -123,8 +126,8 @@ export async function liveFlights({ from, to, date, dateTo, component = "transpo
   }
 
   const [origin, destination, cities] = await Promise.all([findCity(from), to ? findCity(to) : null, cityDirectory()]);
-  if (origin.problem) return { problem: origin.problem, say: `Не нашёл город «${from}».` };
-  if (destination?.problem) return { problem: destination.problem, say: `Не нашёл город «${to}».` };
+  if (origin.problem) return { problem: origin.problem, say: citySay(origin, from) };
+  if (destination?.problem) return { problem: destination.problem, say: citySay(destination, to) };
   if (cities.problem && abroadOnly) return { problem: cities.problem, say: "Не удалось узнать страны направлений — повтори позже." };
   const directory = cities.problem ? new Map() : cities;
 
@@ -158,6 +161,65 @@ export async function liveFlights({ from, to, date, dateTo, component = "transpo
 const RASP_URL = "https://api.rasp.yandex.net/v3.0";
 const TRANSPORT_NAMES = { train: "поезд", suburban: "электричка", bus: "автобус", plane: "рейс", water: "теплоход", helicopter: "вертолёт" };
 
+// Цены поездов: у API Расписаний их нет, а страница поиска rasp.yandex.ru/search/train/ их показывает
+// (решение автора 2026-09-14 — снимать через Playwright; robots.txt поиск не закрывает). Тарифы приходят
+// двумя путями: из кэша — в window.INITIAL_STATE, иначе — ответами /api/batch. Форма у ответов разная,
+// поэтому обходим JSON целиком и берём любые объекты-сегменты с номером, отправлением и tariffs.classes.
+const CLASS_NAMES = { sitting: "сидячие", platzkarte: "плацкарт", compartment: "купе", suite: "СВ", soft: "люкс", common: "общий" };
+
+export function trainTariffsFrom(json, found = new Map()) {
+  const walk = (v, depth) => {
+    if (!v || typeof v !== "object" || depth > 20) return;
+    const number = v.number ?? v.thread?.number;
+    const classes = v.tariffs?.classes;
+    if (typeof v.departure === "string" && typeof number === "string" && classes && typeof classes === "object") {
+      const list = Object.entries(classes)
+        .filter(([, t]) => typeof t?.price?.value === "number")
+        .map(([name, t]) => ({ name, amount: t.price.value, currency: t.price.currency ?? "RUB", seats: t.seats ?? null }));
+      if (list.length > 0) found.set(`${number}|${Date.parse(v.departure)}`, list);
+    }
+    for (const x of Object.values(v)) walk(x, depth + 1);
+  };
+  walk(json, 0);
+  return found;
+}
+
+// Один заход браузера на направление и дату. Успех: { tariffs: Map «номер|отправление» → классы }. Неудача: { problem }.
+// ponytail: новый браузер на каждый вызов (~2 с); держать один открытым — если поездов в запросах станет много.
+export async function trainTariffsFromPage({ fromCode, toCode, date }) {
+  let chromium;
+  try {
+    ({ chromium } = await import("playwright-core"));
+  } catch {
+    return { problem: "нет playwright-core — выполни npm install" };
+  }
+  let browser;
+  const found = new Map();
+  try {
+    browser = await chromium.launch({ channel: "chrome", headless: true });
+    const page = await browser.newPage({ locale: "ru-RU" });
+    const bodies = [];
+    page.on("response", (r) => {
+      if (r.url().startsWith("https://rasp.yandex.ru/api/batch")) bodies.push(r.json().then((j) => trainTariffsFrom(j, found)).catch(() => null));
+    });
+    await page.goto(`https://rasp.yandex.ru/search/train/?fromId=${fromCode}&toId=${toCode}&when=${date}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    trainTariffsFrom(await page.evaluate(() => window.INITIAL_STATE?.search ?? null), found);
+    // Цены не из кэша страница догружает сама: ждём, пока они не появятся в тексте (проверено на 28.10 — около 2 с).
+    await page
+      .waitForFunction(() => !window.INITIAL_STATE?.search?.queryingPrices || /от\s[\d\s ]+₽/.test(document.body.innerText), null, { timeout: 15_000 })
+      .catch(() => null);
+    await Promise.all(bodies);
+    return { tariffs: found };
+  } catch (e) {
+    return { problem: `страница цен поездов: ${String(e.message).split("\n")[0]}` };
+  } finally {
+    await browser?.close();
+  }
+}
+
 // Код города в Расписаниях — по координатам из автоподсказки Travelpayouts.
 async function raspCity(city, key) {
   const { lat, lon } = city.coordinates ?? {};
@@ -172,7 +234,10 @@ async function raspCity(city, key) {
  * Цен у поездов и автобусов источник обычно не даёт — у таких предложений price: null.
  * Успех: { offers, origin, destination }. Неудача: { problem, say }.
  */
-export async function liveSchedule({ from, to, date, component = "transport_out", transport = "any" } = {}) {
+export async function liveSchedule(
+  { from, to, date, component = "transport_out", transport = "any" } = {},
+  { trainTariffs = trainTariffsFromPage } = {},
+) {
   const key = process.env.YANDEX_RASP_API_KEY;
   if (!key) return { problem: "нет YANDEX_RASP_API_KEY в переменных окружения", say: "Живое расписание сейчас недоступно." };
   if (typeof from !== "string" || !from.trim() || typeof to !== "string" || !to.trim()) {
@@ -181,8 +246,8 @@ export async function liveSchedule({ from, to, date, component = "transport_out"
   if (!ISO_DAY.test(date ?? "")) return { problem: "date — нужна дата YYYY-MM-DD", say: "Не понял дату поездки." };
 
   const [origin, destination] = await Promise.all([findCity(from), findCity(to)]);
-  if (origin.problem) return { problem: origin.problem, say: `Не нашёл город «${from}».` };
-  if (destination.problem) return { problem: destination.problem, say: `Не нашёл город «${to}».` };
+  if (origin.problem) return { problem: origin.problem, say: citySay(origin, from) };
+  if (destination.problem) return { problem: destination.problem, say: citySay(destination, to) };
   const [a, b] = await Promise.all([raspCity(origin, key), raspCity(destination, key)]);
   if (a.problem || b.problem) return { problem: a.problem ?? b.problem, say: "Расписания не знают один из городов." };
 
@@ -209,6 +274,7 @@ export async function liveSchedule({ from, to, date, component = "transport_out"
         route: { from: origin.name, to: destination.name },
         country: destination.countryCode,
         transport: s.thread.transport_type,
+        number: s.thread.number,
         departAt: s.departure,
         arriveAt: s.arrival,
         price: place ? { amount: place.price.whole + (place.price.cents ?? 0) / 100, currency: place.currency ?? "RUB" } : null,
@@ -220,5 +286,25 @@ export async function liveSchedule({ from, to, date, component = "transport_out"
         live: true,
       };
     });
+  // Цены поездов — со страницы поиска Расписаний, одним заходом браузера на все поезда направления.
+  const trains = offers.filter((o) => o.transport === "train" && !o.price);
+  if (trains.length > 0) {
+    const pageUrl = `https://rasp.yandex.ru/search/train/?fromId=${a.code}&toId=${b.code}&when=${date}`;
+    const got = await trainTariffs({ fromCode: a.code, toCode: b.code, date });
+    for (const o of trains) {
+      o.sourceUrl = pageUrl;
+      const classes = got.tariffs?.get(`${o.number}|${Date.parse(o.departAt)}`);
+      if (!classes) {
+        if (got.problem) o.note = `Расписание из Яндекс Расписаний; цену со страницы снять не удалось (${got.problem}) — проверь по ссылке`;
+        continue;
+      }
+      const cheapest = classes.reduce((m, c) => (c.amount < m.amount ? c : m));
+      o.price = { amount: cheapest.amount, currency: cheapest.currency };
+      o.priceClasses = classes
+        .map((c) => `${CLASS_NAMES[c.name] ?? c.name} от ${Math.round(c.amount)} ${c.currency === "RUB" ? "₽" : c.currency}${c.seats != null ? ` (мест: ${c.seats})` : ""}`)
+        .join(", ");
+      o.note = `Цена со страницы Яндекс Расписаний — примерная, с комиссией Яндекса. Классы: ${o.priceClasses}`;
+    }
+  }
   return { offers, origin, destination };
 }
