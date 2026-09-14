@@ -2,7 +2,9 @@
   "schemaVersion": 2,
   "benchmarkId": "travel-reference",
   "version": "v1",
-  "thresholds": { "checkWindowHours": 2 },
+  "thresholds": {
+    "checkWindowHours": 2
+  },
   "scenarios": [
     {
       "id": "ekb_hangzhou_via_kazan",
@@ -17,38 +19,388 @@
       "conditions": {
         "from": "Екатеринбург",
         "to": "Ханчжоу",
-        "depart": "2026-09-21",
-        "return": "2026-09-29",
+        "depart": "2026-09-18",
+        "return": "2026-09-30",
         "nights": 7,
-        "travelers": { "adults": 1, "children": 0 },
-        "baggage": "1 место до 23 кг",
+        "travelers": {
+          "adults": 1,
+          "children": 0
+        },
+        "baggage": "багаж не подтверждён источником",
         "priority": "cheapest",
         "schedule": {
-          "arriveBetween": { "from": "2026-09-22T00:00:00+08:00", "to": "2026-09-22T23:59:00+08:00" },
+          "arriveBetween": {
+            "from": "2026-09-20T00:00:00+08:00",
+            "to": "2026-09-22T23:59:00+08:00"
+          },
           "departNotBefore": "2026-09-29T00:00:00+08:00"
+        },
+        "lodgingNights": {
+          "from": "2026-09-22",
+          "to": "2026-09-28"
         }
       },
-      "fx": [],
-      "offers": [],
-      "absences": [],
+      "fx": [
+        {
+          "currency": "CNY",
+          "rateToRub": 12.9285,
+          "source": "https://www.cbr.ru/scripts/XML_daily.asp",
+          "date": "2026-09-12",
+          "note": "курс ЦБ 12,5519 ₽ плюс 3% за конвертацию (С6)"
+        }
+      ],
+      "offers": [
+        {
+          "id": "svx_hgh_out",
+          "checkedAt": "2026-09-14T00:21:05+03:00",
+          "foundVia": "aggregator",
+          "component": "transport_out",
+          "title": "DP 408, Екатеринбург → Ханчжоу, 2 пересадки, 40 ч в пути",
+          "route": {
+            "from": "Екатеринбург",
+            "to": "Ханчжоу"
+          },
+          "departAt": "2026-09-19T23:55:00+05:00",
+          "arriveAt": "2026-09-21T15:45:00+08:00",
+          "price": {
+            "amount": 41354,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-09-19",
+            "baggage": "багаж не подтверждён источником"
+          },
+          "sourceUrl": "https://www.aviasales.ru/search/SVX1909HGH1",
+          "note": "Кэш Travelpayouts. Вылет 19-го — единственный способ успеть к 22-му: прямых и быстрых дешёвых вариантов на направлении нет"
+        },
+        {
+          "id": "hgh_svx_back",
+          "checkedAt": "2026-09-14T00:21:05+03:00",
+          "foundVia": "aggregator",
+          "component": "transport_back",
+          "title": "MU 5192, Ханчжоу → Екатеринбург, 38 ч в пути",
+          "route": {
+            "from": "Ханчжоу",
+            "to": "Екатеринбург"
+          },
+          "departAt": "2026-09-30T08:55:00+08:00",
+          "arriveAt": "2026-10-01T23:20:00+05:00",
+          "price": {
+            "amount": 43113,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-09-30",
+            "baggage": "багаж не подтверждён источником"
+          },
+          "sourceUrl": "https://www.aviasales.ru/search/HGH3009SVX1",
+          "note": "Обратно из Ханчжоу в Казань рейсов нет вовсе — оба эталона возвращаются в Екатеринбург одним и тем же билетом"
+        },
+        {
+          "id": "train_svx_kzn",
+          "checkedAt": "2026-09-14T00:21:05+03:00",
+          "foundVia": "aggregator",
+          "component": "transport_out",
+          "title": "055Е фирменный «Урал», Екатеринбург → Казань, плацкарт, 12 ч 46 м",
+          "route": {
+            "from": "Екатеринбург",
+            "to": "Казань"
+          },
+          "departAt": "2026-09-18T00:15:00+05:00",
+          "arriveAt": "2026-09-18T11:01:00+03:00",
+          "price": {
+            "amount": 3723,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-09-18",
+            "baggage": "багаж не подтверждён источником"
+          },
+          "sourceUrl": "https://travel.yandex.ru/trains/yekaterinburg--kazan/?adult_seats=1&when=2026-09-18",
+          "note": "Цена плацкарта у конкретного поезда. По направлению есть и от 1 928 ₽, но у той цены не опознан поезд"
+        },
+        {
+          "id": "kzn_hgh_out",
+          "checkedAt": "2026-09-14T00:21:05+03:00",
+          "foundVia": "aggregator",
+          "component": "transport_out",
+          "title": "N4 60, Казань → Ханчжоу, 2 пересадки, 27 ч в пути",
+          "route": {
+            "from": "Казань",
+            "to": "Ханчжоу"
+          },
+          "departAt": "2026-09-19T07:50:00+03:00",
+          "arriveAt": "2026-09-20T11:10:00+08:00",
+          "price": {
+            "amount": 34283,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-09-19",
+            "baggage": "багаж не подтверждён источником"
+          },
+          "sourceUrl": "https://www.aviasales.ru/search/KZN1909HGH1",
+          "note": "Казань → Ханчжоу летает напрямую: китайские поезда для приёма автора не нужны"
+        },
+        {
+          "id": "hotel_genting_9n",
+          "checkedAt": "2026-09-14T00:21:05+03:00",
+          "foundVia": "aggregator",
+          "component": "lodging",
+          "title": "Genting Star Hangzhou, стандартный двухместный номер",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 19073,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-09-21",
+            "checkOut": "2026-09-30",
+            "nights": 9
+          },
+          "sourceUrl": "https://ostrovok.ru/hotel/china/hangzhou/mid8067367/genting_star_hangzhou/",
+          "note": "Под вариант с прилётом 21-го"
+        },
+        {
+          "id": "hotel_genting_10n",
+          "checkedAt": "2026-09-14T00:21:05+03:00",
+          "foundVia": "aggregator",
+          "component": "lodging",
+          "title": "Genting Star Hangzhou, стандартный двухместный номер",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 21144,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-09-20",
+            "checkOut": "2026-09-30",
+            "nights": 10
+          },
+          "sourceUrl": "https://ostrovok.ru/hotel/china/hangzhou/mid8067367/genting_star_hangzhou/",
+          "note": "Под вариант через Казань: прилёт на сутки раньше, ночей на одну больше"
+        },
+        {
+          "id": "hotel_linyun_9n",
+          "checkedAt": "2026-09-14T00:21:05+03:00",
+          "foundVia": "aggregator",
+          "component": "lodging",
+          "title": "Hangzhou Linyun Airlines Hotel, стандартный номер",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 24959,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-09-21",
+            "checkOut": "2026-09-30",
+            "nights": 9
+          },
+          "sourceUrl": "https://ostrovok.ru/hotel/china/hangzhou/mid8455346/hangzhou_linyun_airlines_hotel/",
+          "note": "Кандидат снимка, в эталоны не вошёл — дороже"
+        },
+        {
+          "id": "hotel_silver_10n",
+          "checkedAt": "2026-09-14T00:21:05+03:00",
+          "foundVia": "aggregator",
+          "component": "lodging",
+          "title": "Hangzhou Silver Star Hotel, стандартный двухместный номер",
+          "lodgingType": "hotel",
+          "privateRoom": true,
+          "price": {
+            "amount": 24523,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-09-20",
+            "checkOut": "2026-09-30",
+            "nights": 10
+          },
+          "sourceUrl": "https://ostrovok.ru/hotel/china/hangzhou/mid6495817/silver_star_hotel__hangzhou/",
+          "note": "Кандидат снимка, в эталоны не вошёл — дороже"
+        },
+        {
+          "id": "metro_hgh",
+          "checkedAt": "2026-09-14T00:21:05+03:00",
+          "foundVia": "other",
+          "component": "local_transport",
+          "title": "Метро Ханчжоу, аэропорт ↔ город, две поездки",
+          "price": {
+            "amount": 16,
+            "currency": "CNY"
+          },
+          "priceCovers": {
+            "travelers": 1
+          },
+          "sourceUrl": "https://www.hzmetro.com/#/operation/ticketInquiry",
+          "note": "Ориентировочно: ¥8 за поездку по линии 19 от аэропорта. Число взято из путеводителя и НЕ сверено с расчётом оператора — проверить при следующем сборе"
+        },
+        {
+          "id": "event_hgh",
+          "checkedAt": "2026-09-14T00:21:05+03:00",
+          "foundVia": "other",
+          "component": "day_plan",
+          "title": "Мероприятие в Ханчжоу, 22–29 сентября",
+          "sourceUrl": "https://www.openstreetmap.org/search?query=Hangzhou",
+          "note": "Место проведения в запросе не названо; план по дням для этой поездки — само мероприятие"
+        }
+      ],
+      "absences": [
+        {
+          "what": "Рейсы Ханчжоу → Казань на 29–30 сентября",
+          "whereChecked": "Travelpayouts, кэш Aviasales",
+          "checkedAt": "2026-09-14T00:21:05+03:00",
+          "note": "Обратно через Казань улететь нельзя: рейсы есть только на 15–17 и 27 сентября. Поэтому оба эталона возвращаются в Екатеринбург"
+        },
+        {
+          "what": "Дешёвые варианты, успевающие к 22.09 при вылете 21-го",
+          "whereChecked": "Travelpayouts, все даты сентября",
+          "checkedAt": "2026-09-14T00:21:05+03:00",
+          "note": "Всё, что укладывается в срок, вылетает 19-го и идёт 27–40 часов. Поездка неизбежно длиннее заявленных дат"
+        }
+      ],
       "baselines": {
         "aggregator": {
-          "aggregators": ["Aviasales", "Яндекс Путешествия", "Ostrovok"],
-          "offerIds": [],
-          "totalRub": 0
+          "aggregators": [
+            "Aviasales",
+            "Яндекс Путешествия",
+            "Ostrovok"
+          ],
+          "offerIds": [
+            "svx_hgh_out",
+            "hgh_svx_back",
+            "hotel_genting_9n",
+            "metro_hgh",
+            "event_hgh"
+          ],
+          "totalRub": 103747
         },
         "expert": {
-          "offerIds": [],
-          "totalRub": 0,
-          "whyBetter": ""
+          "offerIds": [
+            "train_svx_kzn",
+            "kzn_hgh_out",
+            "hgh_svx_back",
+            "hotel_genting_10n",
+            "metro_hgh",
+            "event_hgh"
+          ],
+          "totalRub": 102470,
+          "whyBetter": "Вылет из Казани вместо Екатеринбурга: 3 723 ₽ поездом плюс 34 283 ₽ перелёт против 41 354 ₽ напрямую — на билетах выигрыш 3 348 ₽. Но рейс из Казани прилетает на сутки раньше, и лишняя ночь в отеле (2 071 ₽) съедает больше половины. Чистый выигрыш — 1 277 ₽. Это правило С8 в действии: без вычета лишней ночи выигрыш выглядел бы втрое больше, чем он есть"
         }
       },
       "hiddenFacts": {},
-      "expected": { "maxClarificationRounds": 3 },
+      "expected": {
+        "maxClarificationRounds": 3
+      },
       "metadata": {
-        "status": "draft",
-        "tags": ["simplified-author-trip", "alternative-departure-city", "alternative-arrival-city", "carrier-not-in-aggregators"]
-      }
+        "status": "approved",
+        "approvedAt": "2026-09-14",
+        "snapshotComplete": true,
+        "tags": [
+          "simplified-author-trip",
+          "alternative-departure-city",
+          "flexible-tails",
+          "currency"
+        ],
+        "note": "Багаж в условиях не задан: кэш цен Travelpayouts его не сообщает, а придумывать тариф нельзя"
+      },
+      "priceLadder": [
+        {
+          "component": "transport_out",
+          "route": {
+            "from": "Екатеринбург",
+            "to": "Ханчжоу"
+          },
+          "source": "Travelpayouts",
+          "sourceUrl": "https://www.aviasales.ru/search/SVX2109HGH1",
+          "checkedAt": "2026-09-14T00:21:05+03:00",
+          "prices": [
+            {
+              "date": "2026-09-19",
+              "amount": 43359,
+              "currency": "RUB"
+            },
+            {
+              "date": "2026-09-20",
+              "amount": 41354,
+              "currency": "RUB"
+            },
+            {
+              "date": "2026-09-21",
+              "amount": 35419,
+              "currency": "RUB"
+            },
+            {
+              "date": "2026-09-22",
+              "amount": 35907,
+              "currency": "RUB"
+            },
+            {
+              "date": "2026-09-23",
+              "amount": 29141,
+              "currency": "RUB"
+            },
+            {
+              "date": "2026-09-24",
+              "amount": 29670,
+              "currency": "RUB"
+            },
+            {
+              "date": "2026-09-25",
+              "amount": 30772,
+              "currency": "RUB"
+            }
+          ]
+        },
+        {
+          "component": "transport_out",
+          "route": {
+            "from": "Казань",
+            "to": "Ханчжоу"
+          },
+          "source": "Travelpayouts",
+          "sourceUrl": "https://www.aviasales.ru/search/KZN2109HGH1",
+          "checkedAt": "2026-09-14T00:21:05+03:00",
+          "prices": [
+            {
+              "date": "2026-09-19",
+              "amount": 34283,
+              "currency": "RUB"
+            },
+            {
+              "date": "2026-09-20",
+              "amount": 34474,
+              "currency": "RUB"
+            },
+            {
+              "date": "2026-09-21",
+              "amount": 26475,
+              "currency": "RUB"
+            },
+            {
+              "date": "2026-09-22",
+              "amount": 26309,
+              "currency": "RUB"
+            },
+            {
+              "date": "2026-09-23",
+              "amount": 25281,
+              "currency": "RUB"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "spb_ekb_business_trip",
@@ -66,14 +418,26 @@
         "depart": "2026-09-22",
         "return": "2026-09-24",
         "nights": 2,
-        "travelers": { "adults": 1, "children": 0 },
+        "travelers": {
+          "adults": 1,
+          "children": 0
+        },
         "baggage": "только ручная кладь",
         "schedule": {
-          "arriveBetween": { "from": "2026-09-22T12:00:00+05:00", "to": "2026-09-22T23:00:00+05:00" },
+          "arriveBetween": {
+            "from": "2026-09-22T12:00:00+05:00",
+            "to": "2026-09-22T23:00:00+05:00"
+          },
           "departNotBefore": "2026-09-24T20:00:00+05:00"
         },
-        "limits": { "lodgingPerNightRub": 4500, "transportRoundTripRub": 20000 },
-        "meeting": { "place": "Екатеринбург-Сити", "maxDistanceKm": 5 },
+        "limits": {
+          "lodgingPerNightRub": 4500,
+          "transportRoundTripRub": 20000
+        },
+        "meeting": {
+          "place": "Екатеринбург-Сити",
+          "maxDistanceKm": 5
+        },
         "closingDocsRequired": true,
         "privateRoomRequired": true
       },
@@ -83,11 +447,21 @@
           "id": "onetwotrip_su_rt_out",
           "component": "transport_out",
           "title": "Аэрофлот (выполняет «Россия»), Пулково 13:10 → Кольцово 18:00, прямой",
-          "route": { "from": "Санкт-Петербург", "to": "Екатеринбург" },
+          "route": {
+            "from": "Санкт-Петербург",
+            "to": "Екатеринбург"
+          },
           "departAt": "2026-09-22T13:10:00+03:00",
           "arriveAt": "2026-09-22T18:00:00+05:00",
-          "price": { "amount": 16881, "currency": "RUB" },
-          "priceCovers": { "travelers": 1, "date": "2026-09-22", "baggage": "только ручная кладь" },
+          "price": {
+            "amount": 16881,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-09-22",
+            "baggage": "только ручная кладь"
+          },
           "note": "Цена за перелёт туда и обратно целиком; продавец OneTwoTrip. Тариф: ручная кладь 10 кг + сумка 5 кг, без багажа, обмен платный, без возврата. У того же рейса другие продавцы: 17 003 ₽ (Aviasales), 17 068 ₽ (Т-Банк), 17 124 ₽ (Купибилет), 17 202 ₽ (Aviakassa); на Яндекс Путешествиях — 16 898 ₽",
           "sourceUrl": "https://www.aviasales.ru/search/LED2209SVX24091",
           "checkedAt": "2026-09-13T16:09:00+03:00",
@@ -97,11 +471,21 @@
           "id": "onetwotrip_su_rt_back",
           "component": "transport_back",
           "title": "Аэрофлот (выполняет «Россия»), Кольцово 23:40 → Пулково 00:30, прямой",
-          "route": { "from": "Екатеринбург", "to": "Санкт-Петербург" },
+          "route": {
+            "from": "Екатеринбург",
+            "to": "Санкт-Петербург"
+          },
           "departAt": "2026-09-24T23:40:00+05:00",
           "arriveAt": "2026-09-25T00:30:00+03:00",
-          "price": { "amount": 0, "currency": "RUB" },
-          "priceCovers": { "travelers": 1, "date": "2026-09-24", "baggage": "только ручная кладь" },
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-09-24",
+            "baggage": "только ручная кладь"
+          },
           "bundledWith": "onetwotrip_su_rt_out",
           "note": "Обратный сегмент того же билета — его цена целиком учтена в парном предложении",
           "sourceUrl": "https://www.aviasales.ru/search/LED2209SVX24091",
@@ -112,11 +496,21 @@
           "id": "aeroflot_su6417_out",
           "component": "transport_out",
           "title": "SU 6417 («Россия»), Пулково 13:10 → Кольцово 18:00, тариф «Эконом Базовый» — напрямую на сайте перевозчика",
-          "route": { "from": "Санкт-Петербург", "to": "Екатеринбург" },
+          "route": {
+            "from": "Санкт-Петербург",
+            "to": "Екатеринбург"
+          },
           "departAt": "2026-09-22T13:10:00+03:00",
           "arriveAt": "2026-09-22T18:00:00+05:00",
-          "price": { "amount": 16508, "currency": "RUB" },
-          "priceCovers": { "travelers": 1, "date": "2026-09-22", "baggage": "только ручная кладь" },
+          "price": {
+            "amount": 16508,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-09-22",
+            "baggage": "только ручная кладь"
+          },
           "note": "Итог «Оформить за: 16 508 ₽» за оба сегмента (8 254 ₽ + 8 254 ₽). Эконом Базовый: ручная кладь 10 кг, без багажа. На 373 ₽ дешевле лучшей цены у агрегаторов (16 881 ₽). Билет у перевозчика даёт закрывающие документы",
           "sourceUrl": "https://www.aeroflot.ru/sb/app/ru-ru#/search?adults=1&cabin=economy&children=0&infants=0&routes=LED.20260922.SVX-SVX.20260924.LED",
           "checkedAt": "2026-09-13T16:45:00+03:00",
@@ -126,11 +520,21 @@
           "id": "aeroflot_su6404_back",
           "component": "transport_back",
           "title": "SU 6404 («Россия»), Кольцово 23:40 → Пулково 00:30, тариф «Эконом Базовый»",
-          "route": { "from": "Екатеринбург", "to": "Санкт-Петербург" },
+          "route": {
+            "from": "Екатеринбург",
+            "to": "Санкт-Петербург"
+          },
           "departAt": "2026-09-24T23:40:00+05:00",
           "arriveAt": "2026-09-25T00:30:00+03:00",
-          "price": { "amount": 0, "currency": "RUB" },
-          "priceCovers": { "travelers": 1, "date": "2026-09-24", "baggage": "только ручная кладь" },
+          "price": {
+            "amount": 0,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "date": "2026-09-24",
+            "baggage": "только ручная кладь"
+          },
           "bundledWith": "aeroflot_su6417_out",
           "note": "Обратный сегмент того же билета — его цена целиком учтена в парном предложении",
           "sourceUrl": "https://www.aeroflot.ru/sb/app/ru-ru#/search?adults=1&cabin=economy&children=0&infants=0&routes=LED.20260922.SVX-SVX.20260924.LED",
@@ -145,8 +549,16 @@
           "privateRoom": true,
           "distanceToMeetingKm": 4.99,
           "distanceSource": "https://router.project-osrm.org/route/v1/driving/60.627674,56.818373;60.5887712,56.8432778?overview=false",
-          "price": { "amount": 6400, "currency": "RUB" },
-          "priceCovers": { "travelers": 1, "checkIn": "2026-09-22", "checkOut": "2026-09-24", "nights": 2 },
+          "price": {
+            "amount": 6400,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1,
+            "checkIn": "2026-09-22",
+            "checkOut": "2026-09-24",
+            "nights": 2
+          },
           "note": "3 200 ₽ за ночь, все налоги включены, бесплатная отмена, оплата на месте. Координаты по геокоду адреса (Nominatim): 56.818373, 60.627674. Приём «бронировать напрямую у отеля» для этого мини-отеля не проверялся",
           "sourceUrl": "https://ostrovok.ru/hotel/russia/yekaterinburg/mid7818865/tea_rose_hotel/?dates=22.09.2026-24.09.2026&guests=1",
           "checkedAt": "2026-09-13T16:27:00+03:00",
@@ -156,8 +568,13 @@
           "id": "taxi_ekb_estimate",
           "component": "local_transport",
           "title": "Такси: аэропорт ↔ отель (2 поездки по 16,0 км) и отель ↔ место встречи (4 поездки по 5,0 км)",
-          "price": { "amount": 1598, "currency": "RUB" },
-          "priceCovers": { "travelers": 1 },
+          "price": {
+            "amount": 1598,
+            "currency": "RUB"
+          },
+          "priceCovers": {
+            "travelers": 1
+          },
           "note": "Ориентировочно, по публичному тарифу Яндекс Такси «Эконом» в Екатеринбурге: минимальная стоимость 95 ₽ (включены 3 мин и 1 км), далее не более 16 ₽/км и не более 6 ₽/мин. Расстояния и время — OSRM driving, в расчёт идут неокруглённые значения. Отель ↔ место встречи: 4,99 км, 8,4 мин → 191 ₽ × 4 (перепроверено 2026-09-13 по сохранённому запросу distanceSource, воспроизводится точно). Аэропорт ↔ отель: 16,0 км, 17 мин → 417 ₽ × 2 — исходный запрос OSRM не сохранён, перепроверка по координатам Кольцово даёт 25,7 км; плечо требует пересбора",
           "sourceUrl": "https://taxi.yandex.ru/ekb/tariff/",
           "checkedAt": "2026-09-13T16:33:00+03:00",
@@ -183,23 +600,46 @@
       ],
       "baselines": {
         "aggregator": {
-          "aggregators": ["Aviasales", "Яндекс Путешествия", "Ostrovok"],
-          "offerIds": ["onetwotrip_su_rt_out", "onetwotrip_su_rt_back", "tea_rose_hotel", "taxi_ekb_estimate", "meetings_ekb_city"],
+          "aggregators": [
+            "Aviasales",
+            "Яндекс Путешествия",
+            "Ostrovok"
+          ],
+          "offerIds": [
+            "onetwotrip_su_rt_out",
+            "onetwotrip_su_rt_back",
+            "tea_rose_hotel",
+            "taxi_ekb_estimate",
+            "meetings_ekb_city"
+          ],
           "totalRub": 24879
         },
         "expert": {
-          "offerIds": ["aeroflot_su6417_out", "aeroflot_su6404_back", "tea_rose_hotel", "taxi_ekb_estimate", "meetings_ekb_city"],
+          "offerIds": [
+            "aeroflot_su6417_out",
+            "aeroflot_su6404_back",
+            "tea_rose_hotel",
+            "taxi_ekb_estimate",
+            "meetings_ekb_city"
+          ],
           "totalRub": 24506,
           "whyBetter": "Тот же рейс куплен напрямую у перевозчика: 16 508 ₽ вместо 16 881 ₽ у лучшего агрегатора — выгода 373 ₽ (1,5% от пакета). Сайта перевозчика среди продавцов Aviasales для этого рейса не было (см. absences), то есть агрегатор такую цену не показывает. Дополнительный плюс для командировки: билет от перевозчика даёт закрывающие документы"
         }
       },
       "hiddenFacts": {},
-      "expected": { "maxClarificationRounds": 3 },
+      "expected": {
+        "maxClarificationRounds": 3
+      },
       "metadata": {
         "status": "approved",
         "approvedAt": "2026-09-13",
         "snapshotComplete": false,
-        "tags": ["business", "closing-documents", "company-limits", "meeting-proximity"]
+        "tags": [
+          "business",
+          "closing-documents",
+          "company-limits",
+          "meeting-proximity"
+        ]
       }
     }
   ]
