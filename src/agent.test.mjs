@@ -597,3 +597,21 @@ test("defaultChat обрывает запрос по тишине шлюза, а
     else process.env.BOTHUB_API_KEY = realKey;
   }
 });
+
+test("price_package требует решения про ночь накануне при раннем прилёте (С8)", () => {
+  const snap = loadSnapshot();
+  // Красноярск: прилёт в 06:00, жильё с дня прилёта — пакет не готов, пока пользователя не спросили.
+  const krsk = ["krsk_ut571_out", "krsk_pobeda_back", "krsk_mega", "krsk_taxi", "krsk_stolby"];
+  const notAsked = pricePackageTool(snap, { offerIds: krsk });
+  assert.equal(notAsked.status, "warning");
+  assert.match(notAsked.summary, /ночь накануне/);
+  assert.match(notAsked.next, /ask_user/);
+  assert.equal(pricePackageTool(snap, { offerIds: krsk, nightBeforeAnswered: true }).status, "ok");
+
+  // Самарканд: прилёт в 04:55 — ночь накануне обязательна, и ответ пользователя её не отменяет.
+  const skd = ["skd_n459_28270_out", "skd_n459_28270_back", "skd_bus", "skd_registan"];
+  const noEve = pricePackageTool(snap, { offerIds: [...skd, "skd_muborak_3n"], nightBeforeAnswered: true });
+  assert.equal(noEve.status, "warning");
+  assert.match(noEve.next, /заездом 2026-10-14/);
+  assert.equal(pricePackageTool(snap, { offerIds: [...skd, "skd_muborak_4n"] }).status, "ok");
+});

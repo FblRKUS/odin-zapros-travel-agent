@@ -127,6 +127,10 @@ export const TOOLS = [
             minItems: 1,
             description: "Id предложений снимка, которые входят в пакет",
           },
+          nightBeforeAnswered: {
+            type: "boolean",
+            description: "true, если пользователь уже ответил, нужна ли ночь накануне при прилёте около 06:00 (С8)",
+          },
         },
         required: ["offerIds"],
         additionalProperties: false,
@@ -403,6 +407,40 @@ export function searchOffersTool(snapshot, args) {
   };
 }
 
+// С8 в коде, а не только в промпте: в веб-чате 2026-09-14 модель молча взяла заезд в день прилёта
+// в 06:00, не спросив. Прилёт раньше 06:00 — ночь накануне обязательна (граница как в validate.mjs);
+// в 06:xx — по умолчанию не нужна, но пользователя надо спросить (решение автора).
+function nightBeforeCheck(snapshot, offerIds, answered) {
+  const byId = new Map((snapshot?.offers ?? []).map((o) => [o.id, o]));
+  const chosen = (offerIds ?? []).map((id) => byId.get(id)).filter(Boolean);
+  const arrival = chosen
+    .filter((o) => o.component === "transport_out" && typeof o.arriveAt === "string")
+    .sort((a, b) => Date.parse(b.arriveAt) - Date.parse(a.arriveAt))[0];
+  const checkIn = chosen
+    .map((o) => o.component === "lodging" && o.priceCovers?.checkIn)
+    .filter(Boolean)
+    .sort()[0];
+  if (!arrival || !checkIn) return null;
+  const day = arrival.arriveAt.slice(0, 10);
+  const time = arrival.arriveAt.slice(11, 16);
+  const hour = Number(time.slice(0, 2));
+  if (checkIn !== day || hour >= 7) return null;
+  const eve = new Date(Date.parse(day) - 24 * 3600 * 1000).toISOString().slice(0, 10);
+  if (hour < 6) {
+    return {
+      summary: `прилёт в ${time}, а жильё только с ${checkIn} — ночь накануне не покрыта (С8)`,
+      next: `Прилёт раньше 06:00: найди жильё с заездом ${eve} через search_offers и повтори price_package`,
+    };
+  }
+  if (answered) return null;
+  return {
+    summary: `прилёт в ${time}, жильё с ${checkIn} — пользователя не спросили, нужна ли ночь накануне (С8)`,
+    next:
+      `Не показывай пакет как готовый: спроси пользователя через ask_user, нужна ли ночь с ${eve}. ` +
+      "Если не нужна — повтори price_package с теми же offerIds и nightBeforeAnswered: true; если нужна — найди жильё с заездом накануне",
+  };
+}
+
 export function pricePackageTool(snapshot, args) {
   const result = pricePackage(snapshot, args?.offerIds);
   if (result.breakdown.length === 0) {
@@ -419,18 +457,22 @@ export function pricePackageTool(snapshot, args) {
   // Полноту считает код: живой прогон 2026-09-14 четыре раза из девяти отдал пакет без плана
   // по дням — у плана нет цены, и по сумме модель не замечала, что его нет.
   const missing = result.missing ?? [];
+  const night = nightBeforeCheck(snapshot, args?.offerIds, args?.nightBeforeAnswered === true);
   return {
-    status: hasProblems || missing.length > 0 ? "warning" : "ok",
+    status: hasProblems || missing.length > 0 || night ? "warning" : "ok",
     summary:
       `Пакет: ${Math.round(result.totalRub)} ₽ (${result.breakdown.length} позиций)` +
       (hasProblems ? ", есть проблемы — смотри problems" : "") +
-      (missing.length > 0 ? `; не хватает частей: ${missing.join(", ")}` : ""),
+      (missing.length > 0 ? `; не хватает частей: ${missing.join(", ")}` : "") +
+      (night ? `; ${night.summary}` : ""),
     next: hasProblems
       ? "Исправь каждую проблему и обязательно повтори price_package. Если указан bundledWith, добавь парный id в offerIds; не выдавай пакет с problems как готовый"
       : missing.length > 0
         ? `Пакет неполный: найди ${missing.join(", ")} через search_offers с городом поездки и повтори price_package со всеми частями. ` +
           "План по дням (day_plan) — тоже предложение снимка, его id нужен в offerIds даже без цены; местный транспорт — предложение с ценой или с notNeededReason"
-        : "Используй totalRub и breakdown в ответе пользователю (С1)",
+        : night
+          ? night.next
+          : "Используй totalRub и breakdown в ответе пользователю (С1)",
     ...result,
   };
 }
