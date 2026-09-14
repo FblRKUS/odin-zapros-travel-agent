@@ -9,8 +9,7 @@ import { createReadStream } from "node:fs";
 import { extname, join, normalize, dirname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { runTurn } from "./agent.mjs";
-import { loadSnapshot } from "./snapshot.mjs";
+import { runTurn, TASK_PROMPT, TASK_TOOLS } from "./agent.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const WEB_ROOT = join(ROOT, "web");
@@ -36,8 +35,7 @@ const MAX_BODY_BYTES = 200_000; // с запасом на длинный тек�
 // Снимок данных общий для всех сессий и не меняется на лету — грузим один раз при старте.
 // Пустой снимок — данные, а не исключение (правило проекта), но молчать о нём нельзя: иначе
 // сервер живёт с нулём предложений, и каждый поиск выглядит как «ничего не нашлось».
-const snapshot = loadSnapshot();
-if (snapshot.problem) console.error(`СНИМОК ПУСТ: ${snapshot.problem}`);
+// Снимок эталонов в работе не участвует (решение автора 2026-09-14): агент ищет живьём, снимок — только для тестов.
 
 // --- Хранилище сессий: SQLite, а не память процесса ------------------------
 // Причина решения автора: диалоги бросают на полпути, тысячи брошенных сессий в памяти
@@ -136,7 +134,8 @@ export async function processMessage(sessionId, text, runTurnImpl = runTurn) {
     result = await runTurnImpl({
       userText: text,
       history,
-      snapshot,
+      tools: TASK_TOOLS,
+      systemPrompt: TASK_PROMPT,
       onEvent: (event) => publish(sessionId, event),
     });
   } catch (e) {

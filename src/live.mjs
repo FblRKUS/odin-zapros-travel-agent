@@ -27,7 +27,7 @@ async function getJson(url, headers) {
 }
 
 // Город по-русски → код Travelpayouts и страна (проверено 2026-09-14: «Ташкент» → TAS, UZ).
-async function findCity(name) {
+export async function findCity(name) {
   const r = await getJson(`${PLACES_URL}?term=${encodeURIComponent(name)}&locale=ru&types[]=city`);
   if (r.problem) return { problem: `автоподсказка городов: ${r.problem}` };
   const c = Array.isArray(r.json) ? r.json[0] : null;
@@ -48,7 +48,14 @@ async function cityDirectory() {
   citiesCache = new Map(
     r.json.map((c) => [
       c.code,
-      { code: c.code, name: c.name ?? c.code, countryCode: c.country_code ?? null, coordinates: c.coordinates ?? null, airport: c.has_flightable_airport === true },
+      {
+        code: c.code,
+        name: c.name ?? c.code,
+        countryCode: c.country_code ?? null,
+        coordinates: c.coordinates ?? null,
+        airport: c.has_flightable_airport === true,
+        timeZone: c.time_zone ?? null,
+      },
     ]),
   );
   return citiesCache;
@@ -79,18 +86,38 @@ const offsetText = (min) =>
   `${min < 0 ? "-" : "+"}${String(Math.floor(Math.abs(min) / 60)).padStart(2, "0")}:${String(Math.abs(min) % 60).padStart(2, "0")}`;
 const hm = (iso) => iso.slice(11, 16);
 
+// Момент времени → местное ISO со смещением в поясе IANA («Asia/Almaty»), только встроенным Intl.
+function localIso(utcMs, timeZone) {
+  try {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat("en-CA", {
+        timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "longOffset",
+      }).formatToParts(new Date(utcMs)).map((p) => [p.type, p.value]),
+    );
+    const offset = parts.timeZoneName === "GMT" ? "+00:00" : parts.timeZoneName.replace("GMT", "");
+    return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:00${offset}`;
+  } catch {
+    return null;
+  }
+}
+
 function toOffer(f, component, origin, cities) {
   if (typeof f?.departure_at !== "string" || typeof f.price !== "number" || typeof f.link !== "string") return null;
   const { arriveLocal, baggage, cacheDate } = parseLink(f.link);
   const minutes = Number(f.duration_to ?? f.duration);
-  // Пояса прилёта нет в ответе: вычисляем из вылета (с поясом), длительности и местного времени прилёта из ссылки.
-  let arriveAt = null;
-  if (arriveLocal && Number.isFinite(minutes)) {
-    const arriveUtc = Date.parse(f.departure_at) + minutes * 60_000;
-    const offset = Math.round((Date.parse(`${arriveLocal}Z`) - arriveUtc) / 60_000);
-    arriveAt = `${arriveLocal}:00${offsetText(offset)}`;
-  }
+  // Прилёт = вылет + длительность, в местном времени по поясу города назначения из справочника. Время из ссылки у рейсов
+  // с пересадкой — время сегмента, а не конечного прилёта: в веб-чате 2026-09-14 «08:15 → 23:30, 2 ч 55 мин» и пояс +17:20.
+  // Пояса в справочнике нет — берём время из ссылки, но только если смещение реальное (от −12 до +14 ч).
   const dest = cities.get(f.destination) ?? { name: f.destination, countryCode: null };
+  let arriveAt = null;
+  if (Number.isFinite(minutes)) {
+    const arriveUtc = Date.parse(f.departure_at) + minutes * 60_000;
+    if (dest.timeZone) arriveAt = localIso(arriveUtc, dest.timeZone);
+    else if (arriveLocal) {
+      const offset = Math.round((Date.parse(`${arriveLocal}Z`) - arriveUtc) / 60_000);
+      if (offset >= -720 && offset <= 840) arriveAt = `${arriveLocal}:00${offsetText(offset)}`;
+    }
+  }
   const days = arriveAt ? Math.round((Date.parse(arriveAt.slice(0, 10)) - Date.parse(f.departure_at.slice(0, 10))) / DAY_MS) : 0;
   const duration = Number.isFinite(minutes) ? `, ${Math.floor(minutes / 60)} ч${minutes % 60 ? ` ${minutes % 60} мин` : ""} в пути` : "";
   return {
@@ -480,7 +507,12 @@ export async function liveLodging({ city, checkIn, nights, guests = 1, privateRo
     return { problem: region.problem, say: region.notFound ? `Не нашёл город «${city}» на Ostrovok.` : "Ostrovok сейчас не ответил — повтори чуть позже." };
   }
   const checkOut = new Date(Date.parse(checkIn) + nights * DAY_MS).toISOString().slice(0, 10);
-  const searchUrl = `${OSTROVOK}/hotel/${region.slug}/?dates=${ruDate(checkIn)}-${ruDate(checkOut)}&guests=${guests}&sort=price.asc&type_tab=hotels&cur=RUB`;
+  // Отдельный номер — фильтром в самой выдаче: она отдаёт 20 самых дешёвых отелей по одному тарифу, и в Казани
+  // все двадцать оказались койками (2026-09-14). bedding_types=single.double отсекает кровати в общем номере
+  // (у них «nobedding») — проверено живьём; фильтр по названию номера ниже остаётся страховкой.
+  const searchUrl =
+    `${OSTROVOK}/hotel/${region.slug}/?dates=${ruDate(checkIn)}-${ruDate(checkOut)}&guests=${guests}&sort=price.asc&type_tab=hotels&cur=RUB` +
+    (privateRoomOnly ? "&bedding_types=single.double" : "");
   const got = await serp(searchUrl);
   if (got.problem) return { problem: got.problem, say: "Не получилось загрузить выдачу жилья Ostrovok." };
 

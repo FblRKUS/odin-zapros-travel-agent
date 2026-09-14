@@ -26,6 +26,9 @@ import {
 } from "./agent.mjs";
 import {
   ASK_USER_GUARD,
+  TASK_PROMPT,
+  TASK_TOOLS,
+  planTripTool,
   buildPackage,
   defaultChat,
   searchFlightsLiveTool,
@@ -346,8 +349,8 @@ await test("nearbyDatesTool: невалидный lodgingOfferId — валов�
 
 // ==================== 2. Форма схем инструментов ====================
 
-await test("TOOLS: двенадцать инструментов с ожидаемыми именами", () => {
-  assert.equal(TOOLS.length, 12);
+await test("TOOLS: одиннадцать инструментов прежнего набора (для прогона метрик)", () => {
+  assert.equal(TOOLS.length, 11);
   assert.deepEqual(
     TOOLS.map((t) => t.function.name).sort(),
     [
@@ -355,7 +358,6 @@ await test("TOOLS: двенадцать инструментов с ожидае
       "compare_packages",
       "departure_board",
       "find_places",
-      "find_round_trip_live",
       "nearby_dates",
       "price_package",
       "route_cost",
@@ -700,6 +702,48 @@ test("runTurn: служебная разметка gpt-oss в имени инс�
   const tool = r.history.find((m) => m.role === "tool");
   assert.doesNotMatch(tool.content, /Неизвестный инструмент/);
   assert.equal(r.reply, "Готово");
+});
+
+test("TASK_TOOLS: у модели только инструменты задач и уточнение", () => {
+  assert.deepEqual(TASK_TOOLS.map((t) => t.function.name).sort(), ["ask_user", "find_lodging", "find_tickets", "plan_trip"]);
+});
+
+test("runTurn с инструментами задач: старый мелкий поиск модели недоступен", async () => {
+  let calls = 0;
+  const chat = async () =>
+    ++calls === 1
+      ? { role: "assistant", content: null, tool_calls: [{ id: "c1", type: "function", function: { name: "search_offers", arguments: JSON.stringify({ component: "lodging", to: "Мурманск" }) } }] }
+      : { role: "assistant", content: "Готово" };
+  const r = await runTurn({ userText: "жильё", snapshot: loadSnapshot(), chat, tools: TASK_TOOLS, systemPrompt: TASK_PROMPT });
+  assert.match(r.history.find((m) => m.role === "tool").content, /Неизвестный инструмент/);
+});
+
+test("plan_trip: текст для модели и карточка первого варианта с суммой", async () => {
+  const leg = (id, component, from, to, departAt, arriveAt, amount) => ({
+    id, component, title: id, route: { from, to }, departAt, arriveAt, price: { amount, currency: "RUB" }, priceCovers: {},
+    sourceUrl: `https://example.test/${id}`, checkedAt: "2026-09-14T20:00:00Z", live: true,
+  });
+  const deps = {
+    nearestForeignCities: async () => ({ cities: [] }),
+    liveFlights: async () => ({ offers: [] }),
+    liveSchedule: async (q) => ({
+      offers: [
+        q.from === "Ташкент"
+          ? leg("t_out", "transport_out", "Ташкент", "Шымкент", "2026-09-15T14:41:00+05:00", "2026-09-15T21:05:00+05:00", 1364)
+          : leg("t_back", "transport_back", "Шымкент", "Ташкент", "2026-09-16T06:25:00+05:00", "2026-09-16T12:58:00+05:00", 1376),
+      ],
+    }),
+    liveLodging: async () => ({
+      offers: [{ id: "h", component: "lodging", title: "Отель", price: { amount: 2626, currency: "RUB" }, priceCovers: { checkIn: "2026-09-15", checkOut: "2026-09-16", nights: 1 }, sourceUrl: "https://example.test/h", checkedAt: "2026-09-14T20:00:00Z", live: true }],
+    }),
+    findCity: async () => ({}),
+    placesForGoal: async () => ({ places: [] }),
+  };
+  const r = await planTripTool({ from: "Ташкент", to: "Шымкент", dateFrom: "2026-09-15", stayNights: 1 }, deps);
+  assert.equal(r.status, "ok", r.summary);
+  assert.match(r.summary, /самый дешёвый и самый быстрый: 5366 ₽/);
+  assert.equal(r.package.totalRub, 5366);
+  assert.deepEqual(r.package.breakdown.map((b) => b.component).sort(), ["lodging", "transport_back", "transport_out"]);
 });
 
 test("живой билет находится по id в расчёте пакета и в карточке", async () => {

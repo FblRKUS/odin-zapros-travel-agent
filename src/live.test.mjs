@@ -242,6 +242,12 @@ test("liveLodging: город через подсказку Ostrovok, выдач
   assert.equal(r.checkOut, "2026-09-17");
   assert.deepEqual(urls, ["https://ostrovok.ru/hotel/kazakhstan/shymkent/?dates=16.09.2026-17.09.2026&guests=1&sort=price.asc&type_tab=hotels&cur=RUB"]);
 
+  await liveLodging(
+    { city: "Шымкент", checkIn: "2026-09-16", nights: 1, privateRoomOnly: true },
+    { serp: async (u) => (urls.push(u), { serp: { search_finished: true, hotels: [] } }) },
+  );
+  assert.match(urls.at(-1), /&bedding_types=single\.double$/, "отдельный номер — фильтром в самой выдаче, иначе первые 20 бывают одними койками");
+
   const bad = await liveLodging({ city: "Шымкент", checkIn: "2026-09-16", nights: 0 });
   assert.match(bad.problem, /nights/);
 });

@@ -1,98 +1,242 @@
 // Задачи поверх живых источников: перебор вариантов делает код, модель выбирает и объясняет.
-// Решение автора 2026-09-14 — «писать тулы для ИИ под разные задачи»: визаран трижды разваливался, потому что
-// модель сама обходила направления, дни, обратный путь и жильё и теряла нить на десятом шаге.
-import { DAY_MS } from "./sources.mjs";
-import { liveFlights, liveLodging, liveSchedule, nearestForeignCities } from "./live.mjs";
+// Решения автора 2026-09-14: «писать тулы для ИИ под разные задачи», «я бы всё поменял на тулы» — у модели
+// универсальный plan_trip и частичные find_tickets и find_lodging; варианты — самый дешёвый и самый быстрый;
+// эталоны в поиске не участвуют (снимок подставляется вместо источников только в тестах).
+import { DAY_MS, PLACE_GOALS, placesForGoal } from "./sources.mjs";
+import { findCity, liveFlights, liveLodging, liveSchedule, nearestForeignCities } from "./live.mjs";
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_WINDOW_DAYS = 4;
 const addDays = (day, n) => new Date(Date.parse(day) + n * DAY_MS).toISOString().slice(0, 10);
 const rub = (o) => (o?.price?.currency === "RUB" && Number.isFinite(o.price.amount) ? o.price.amount : null);
+const minutes = (o) => Math.round((Date.parse(o.arriveAt) - Date.parse(o.departAt)) / 60_000);
+const inWindow = (iso, notBefore, notAfter) =>
+  (!notBefore || Date.parse(iso) >= Date.parse(notBefore)) && (!notAfter || Date.parse(iso) <= Date.parse(notAfter));
 
-/**
- * Поездка туда и обратно под ключ.
- * to — город назначения, или ничего вместе с abroadOnly: тогда ближайшие города других стран.
- * dateFrom..dateTo — окно выезда (до 4 дней); stayNights — сколько ночей провести на месте (0 — вернуться в тот же день).
- * Успех: { options: [{ city, totalRub, nights, out, back, lodging, lodgingNote }], checked: [...], days }.
- * Неудача: { problem, say }.
- */
-export async function findRoundTrip(args = {}, deps = { liveFlights, liveLodging, liveSchedule, nearestForeignCities }) {
-  const { from, to, abroadOnly = false, dateFrom, dateTo = dateFrom, stayNights, guests = 1, privateRoomOnly = false } = args;
-  if (typeof from !== "string" || !from.trim()) return { problem: "from — нужен город отправления", say: "Не понял, откуда ехать." };
-  if (!to && abroadOnly !== true) return { problem: "нужен to или abroadOnly", say: "Не понял, куда ехать." };
-  if (!ISO_DAY.test(dateFrom ?? "") || !ISO_DAY.test(dateTo ?? "") || dateTo < dateFrom) {
-    return { problem: "dateFrom/dateTo — даты YYYY-MM-DD, dateTo не раньше dateFrom", say: "Не понял даты выезда." };
-  }
-  if (!Number.isInteger(stayNights) || stayNights < 0 || stayNights > 14) {
-    return { problem: "stayNights — целое от 0 до 14", say: "Не понял, на сколько ночей поездка." };
-  }
-  const days = [];
-  for (let d = dateFrom; d <= dateTo && days.length < MAX_WINDOW_DAYS; d = addDays(d, 1)) days.push(d);
+export const LIVE_SOURCES = { liveFlights, liveLodging, liveSchedule, nearestForeignCities, placesForGoal, findCity };
 
-  let cities = [{ name: to }];
-  if (!to) {
-    const near = await deps.nearestForeignCities(from, 6);
-    if (near.problem) return { problem: near.problem, say: near.say };
-    cities = near.cities;
-  }
+// Багаж (С9): по умолчанию хватает ручной клади; «с багажом» — только тарифы, где он включён.
+// У поездов поля нет — багаж они не ограничивают.
+function baggageOk(o, baggage) {
+  const covers = o.priceCovers?.baggage;
+  if (!covers) return true;
+  if (/без ручной клади/i.test(covers)) return false;
+  return baggage !== "checked" || /и багаж/i.test(covers);
+}
 
-  // Дорога на день: поезда и автобусы из Расписаний (цены поездов со страницы) и авиабилеты из кэша.
-  // Без цены вариант в сумму не сложить — такие не берём. Одинаковые поиски не повторяем.
+// Дорога на день: поезда и автобусы из Расписаний (цены поездов — со страницы) и авиабилеты из кэша.
+// Без цены вариант в сумму не сложить — такие идут отдельным списком. Одинаковые поиски не повторяем.
+function legFinder(deps) {
   const memo = new Map();
-  const legs = (q) => {
+  return (q) => {
     const key = `${q.from}|${q.to}|${q.date}|${q.component}`;
     if (!memo.has(key)) {
       memo.set(
         key,
-        Promise.all([deps.liveSchedule(q), deps.liveFlights(q)]).then(([ground, air]) =>
-          [...(ground.offers ?? []), ...(air.offers ?? [])].filter((o) => rub(o) !== null).sort((a, b) => rub(a) - rub(b)),
-        ),
+        Promise.all([deps.liveSchedule(q), deps.liveFlights(q)]).then(([ground, air]) => ({
+          priced: [...(ground.offers ?? []), ...(air.offers ?? [])].filter((o) => rub(o) !== null).sort((a, b) => rub(a) - rub(b)),
+          unpriced: (ground.offers ?? []).filter((o) => rub(o) === null),
+        })),
       );
     }
     return memo.get(key);
   };
+}
 
+function checkPlace(p) {
+  if (typeof p.from !== "string" || !p.from.trim()) return { problem: "from — нужен город отправления", say: "Не понял, откуда ехать." };
+  if (!p.to && p.abroadOnly !== true) return { problem: "нужен to или abroadOnly", say: "Не понял, куда ехать." };
+  const dateTo = p.dateTo ?? p.dateFrom;
+  if (!ISO_DAY.test(p.dateFrom ?? "") || !ISO_DAY.test(dateTo ?? "") || dateTo < p.dateFrom) {
+    return { problem: "dateFrom/dateTo — даты YYYY-MM-DD, dateTo не раньше dateFrom", say: "Не понял даты выезда." };
+  }
+  return null;
+}
+
+async function destinations(p, deps) {
+  if (p.to) return { cities: [{ name: p.to }] };
+  return deps.nearestForeignCities(p.from, 6);
+}
+
+function windowDays(p) {
+  const days = [];
+  for (let d = p.dateFrom; d <= (p.dateTo ?? p.dateFrom) && days.length < MAX_WINDOW_DAYS; d = addDays(d, 1)) days.push(d);
+  return days;
+}
+
+// Ночи на месте по фактическому маршруту (С8): ночь в пути — не ночь жилья; прилёт до 06:00 — ночь накануне;
+// в 06:xx по умолчанию не нужна, но решает пользователь (nightBefore).
+function stayFor(out, back, nightBefore) {
+  const arriveDay = out.arriveAt.slice(0, 10);
+  const hour = Number(out.arriveAt.slice(11, 13));
+  const eve = hour < 6 ? nightBefore !== false : hour === 6 ? nightBefore === true : false;
+  const firstNight = eve ? addDays(arriveDay, -1) : arriveDay;
+  const nights = Math.max(0, Math.round((Date.parse(back.departAt.slice(0, 10)) - Date.parse(firstNight)) / DAY_MS));
+  const ask =
+    hour === 6 && nightBefore === undefined
+      ? `прибытие ${arriveDay} в ${out.arriveAt.slice(11, 16)} — спроси пользователя, нужна ли ночь накануне, и повтори с nightBefore`
+      : null;
+  return { firstNight, nights, ask };
+}
+
+// План по дням — места под цель из OpenStreetMap. Пляж — от жилья (важна близость к морю), история и скалы — от центра
+// города: в Казани от отеля в 4 км в «историю» попали стелы района, а не Кремль (2026-09-14). Скалы бывают за городом.
+async function dayPlanFor(deps, v, goal) {
+  let center = goal === "beach" ? v.lodging?.coordinates ?? null : null;
+  if (!center) {
+    const c = await deps.findCity(v.city);
+    if (typeof c?.coordinates?.lat === "number") center = [c.coordinates.lon, c.coordinates.lat];
+  }
+  if (!center) return null;
+  const r = await deps.placesForGoal({ center, goal, radiusM: goal === "climbing" ? 30_000 : 10_000, limit: 5 });
+  if (r.problem || !r.places?.length) return null;
+  return {
+    id: `live_plan_${goal}_${center.map((x) => x.toFixed(3)).join("_")}`,
+    component: "day_plan",
+    title: `Под цель поездки рядом: ${r.places.map((pl) => `${pl.name} (${(pl.distanceM / 1000).toFixed(1).replace(".", ",")} км)`).join(", ")}`,
+    sourceUrl: r.sourceUrl ?? r.places[0].sourceUrl ?? null,
+    checkedAt: r.checkedAt ?? null,
+    note: r.note ?? "Места из OpenStreetMap; платные входы и занятия в сумму не входят (С1)",
+    live: true,
+  };
+}
+
+/**
+ * Поездка туда и обратно под ключ. Параметры повторяют условия эталонов:
+ * from; to или abroadOnly; окно выезда dateFrom..dateTo (до 4 дней); stayNights или returnDate; guests;
+ * baggage "hand" | "checked"; privateRoomOnly; лимиты maxLodgingPerNightRub, maxTransportRub, maxTotalRub;
+ * окна arriveNotBefore/arriveNotAfter и returnDepartNotBefore/returnDepartNotAfter; nightBefore; goal; priority.
+ * Успех: { variants: [{ label, city, totalRub, travelMinutes, nights, out, back, lodging, dayPlan, notes }], checked, days }.
+ * Неудача: { problem, say }.
+ */
+export async function planTrip(p = {}, deps = LIVE_SOURCES) {
+  const bad = checkPlace(p);
+  if (bad) return bad;
+  const { from, returnDate, stayNights, guests = 1, privateRoomOnly = false } = p;
+  if (returnDate !== undefined ? !ISO_DAY.test(returnDate) || returnDate < p.dateFrom : !Number.isInteger(stayNights) || stayNights < 0 || stayNights > 14) {
+    return { problem: "нужен stayNights (целое 0–14) или returnDate (YYYY-MM-DD, не раньше выезда)", say: "Не понял, на сколько поездка." };
+  }
+  const days = windowDays(p);
+  const near = await destinations(p, deps);
+  if (near.problem) return { problem: near.problem, say: near.say };
+
+  const legs = legFinder(deps);
   const checked = [];
-  const candidates = [];
-  for (const city of cities) {
+  const pairs = [];
+  for (const city of near.cities) {
     const outs = [];
-    for (const date of days) outs.push(...(await legs({ from, to: city.name, date, component: "transport_out" })));
+    for (const date of days) {
+      const { priced } = await legs({ from, to: city.name, date, component: "transport_out" });
+      outs.push(...priced.filter((o) => baggageOk(o, p.baggage) && inWindow(o.arriveAt, p.arriveNotBefore, p.arriveNotAfter)));
+    }
     if (outs.length === 0) {
       checked.push(`${city.name}: дороги туда с ценой на ${days.join(", ")} нет`);
       continue;
     }
-    // Обратный путь — для двух самых дешёвых вариантов туда: каждый поиск поездов — заход браузера за ценами.
-    for (const out of outs.sort((a, b) => rub(a) - rub(b)).slice(0, 2)) {
-      const backDay = addDays(out.arriveAt.slice(0, 10), stayNights);
-      const backs = (await legs({ from: city.name, to: from, date: backDay, component: "transport_back" })).filter(
-        (b) => Date.parse(b.departAt) > Date.parse(out.arriveAt),
+    // Обратный путь — для двух самых дешёвых вариантов туда и самого быстрого: каждый поиск поездов — заход браузера.
+    const fastestOut = [...outs].sort((a, b) => minutes(a) - minutes(b))[0];
+    for (const out of new Set([...[...outs].sort((a, b) => rub(a) - rub(b)).slice(0, 2), fastestOut])) {
+      const backDay = returnDate ?? addDays(out.arriveAt.slice(0, 10), stayNights);
+      const { priced } = await legs({ from: city.name, to: from, date: backDay, component: "transport_back" });
+      const backs = priced.filter(
+        (b) =>
+          Date.parse(b.departAt) > Date.parse(out.arriveAt) &&
+          baggageOk(b, p.baggage) &&
+          inWindow(b.departAt, p.returnDepartNotBefore, p.returnDepartNotAfter),
       );
       if (backs.length === 0) {
         checked.push(`${city.name}: обратно ${backDay} с ценой нет`);
         continue;
       }
-      candidates.push({ city: city.name, out, back: backs[0] });
+      for (const back of new Set([backs[0], [...backs].sort((a, b) => minutes(a) - minutes(b))[0]])) {
+        if (p.maxTransportRub !== undefined && rub(out) + rub(back) > p.maxTransportRub) {
+          checked.push(`${city.name}: дорога дороже лимита ${p.maxTransportRub} ₽`);
+          continue;
+        }
+        pairs.push({ city: city.name, out, back });
+      }
     }
   }
 
-  // Жильё — только на ночи на месте (С8: ночь в пути — не ночь жилья) и только для трёх самых дешёвых по дороге.
+  // Жильё — только для кандидатов в «самый дешёвый» и «самый быстрый»: каждый поиск жилья — заход браузера.
+  const cost = (c) => rub(c.out) + rub(c.back);
+  const time = (c) => minutes(c.out) + minutes(c.back);
+  const shortlist = [...new Set([...[...pairs].sort((a, b) => cost(a) - cost(b)).slice(0, 3), [...pairs].sort((a, b) => time(a) - time(b))[0]])].filter(Boolean);
   const stays = new Map();
-  const options = [];
-  for (const c of candidates.sort((a, b) => rub(a.out) + rub(a.back) - (rub(b.out) + rub(b.back))).slice(0, 3)) {
-    const arriveDay = c.out.arriveAt.slice(0, 10);
-    const firstNight = Number(c.out.arriveAt.slice(11, 13)) < 6 ? addDays(arriveDay, -1) : arriveDay;
-    const nights = Math.max(0, Math.round((Date.parse(c.back.departAt.slice(0, 10)) - Date.parse(firstNight)) / DAY_MS));
+  const full = [];
+  for (const c of shortlist) {
+    const notes = [];
+    const { firstNight, nights, ask } = stayFor(c.out, c.back, p.nightBefore);
+    if (ask) notes.push(ask);
     let lodging = null;
-    let lodgingNote = nights === 0 ? "жильё не нужно — ночей на месте нет" : null;
     if (nights > 0) {
       const key = `${c.city}|${firstNight}|${nights}`;
       if (!stays.has(key)) stays.set(key, deps.liveLodging({ city: c.city, checkIn: firstNight, nights, guests, privateRoomOnly }));
       const found = await stays.get(key);
-      lodging = (found.offers ?? []).find((o) => rub(o) !== null) ?? null;
-      if (!lodging) lodgingNote = `жильё на ${nights} ноч. с ${firstNight} не нашлось${found.say ? `: ${found.say}` : ""}`;
+      lodging =
+        (found.offers ?? []).find((o) => rub(o) !== null && (p.maxLodgingPerNightRub === undefined || rub(o) / nights <= p.maxLodgingPerNightRub)) ?? null;
+      if (!lodging) {
+        const limit = p.maxLodgingPerNightRub !== undefined ? ` до ${p.maxLodgingPerNightRub} ₽ за ночь` : "";
+        checked.push(`${c.city}: жильё на ${nights} ноч. с ${firstNight}${limit} не нашлось${found.say ? ` — ${found.say}` : ""}`);
+        continue;
+      }
     }
-    options.push({ city: c.city, totalRub: rub(c.out) + rub(c.back) + (lodging ? rub(lodging) : 0), nights, out: c.out, back: c.back, lodging, lodgingNote });
+    const totalRub = cost(c) + (lodging ? rub(lodging) : 0);
+    if (p.maxTotalRub !== undefined && totalRub > p.maxTotalRub) {
+      checked.push(`${c.city}: ${Math.round(totalRub)} ₽ — дороже общего лимита ${p.maxTotalRub} ₽`);
+      continue;
+    }
+    notes.push("стоимость доезда по городу пока не посчитана");
+    full.push({ city: c.city, totalRub, travelMinutes: time(c), nights, out: c.out, back: c.back, lodging, dayPlan: null, notes });
   }
-  options.sort((a, b) => a.totalRub - b.totalRub);
-  return { options, checked: [...new Set(checked)], days };
+  if (full.length === 0) return { variants: [], checked: [...new Set(checked)], days };
+
+  // Варианты (С2): самый дешёвый и самый быстрый; совпали — один. Приоритет решает, какой первым.
+  const cheapest = [...full].sort((a, b) => a.totalRub - b.totalRub || a.travelMinutes - b.travelMinutes)[0];
+  const fastest = [...full].sort((a, b) => a.travelMinutes - b.travelMinutes || a.totalRub - b.totalRub)[0];
+  const variants =
+    cheapest === fastest
+      ? [{ ...cheapest, label: "самый дешёвый и самый быстрый" }]
+      : p.priority === "fastest"
+        ? [{ ...fastest, label: "самый быстрый" }, { ...cheapest, label: "самый дешёвый" }]
+        : [{ ...cheapest, label: "самый дешёвый" }, { ...fastest, label: "самый быстрый" }];
+  if (PLACE_GOALS.includes(p.goal)) for (const v of variants) v.dayPlan = await dayPlanFor(deps, v, p.goal);
+  return { variants, checked: [...new Set(checked)], days };
+}
+
+/**
+ * Только дорога: туда в окне дат и, если есть returnDate, обратно. Самые дешёвые с ценой; без цены — отдельно.
+ * Успех: { outs, backs, unpriced, checked, days }. Неудача: { problem, say }.
+ */
+export async function findTickets(p = {}, deps = LIVE_SOURCES) {
+  const bad = checkPlace(p);
+  if (bad) return bad;
+  if (p.returnDate !== undefined && (!ISO_DAY.test(p.returnDate) || p.returnDate < p.dateFrom)) {
+    return { problem: "returnDate — дата YYYY-MM-DD, не раньше выезда", say: "Не понял дату возвращения." };
+  }
+  const days = windowDays(p);
+  const near = await destinations(p, deps);
+  if (near.problem) return { problem: near.problem, say: near.say };
+  const legs = legFinder(deps);
+  const outs = [];
+  const backs = [];
+  const unpriced = [];
+  const checked = [];
+  for (const city of near.cities) {
+    let found = 0;
+    for (const date of days) {
+      const r = await legs({ from: p.from, to: city.name, date, component: "transport_out" });
+      const ok = r.priced.filter((o) => baggageOk(o, p.baggage) && inWindow(o.arriveAt, p.arriveNotBefore, p.arriveNotAfter));
+      outs.push(...ok);
+      unpriced.push(...r.unpriced);
+      found += ok.length;
+    }
+    if (found === 0) checked.push(`${city.name}: дороги туда с ценой на ${days.join(", ")} нет`);
+    else if (p.returnDate) {
+      const r = await legs({ from: city.name, to: p.from, date: p.returnDate, component: "transport_back" });
+      backs.push(...r.priced.filter((b) => baggageOk(b, p.baggage)));
+    }
+  }
+  const byPrice = (a, b) => rub(a) - rub(b);
+  return { outs: outs.sort(byPrice).slice(0, 8), backs: backs.sort(byPrice).slice(0, 8), unpriced: unpriced.slice(0, 5), checked, days };
 }
