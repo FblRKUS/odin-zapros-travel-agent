@@ -665,6 +665,42 @@ test("price_package живой поездки: ночь в поезде — не
   assert.match(r.next, /Ночь в пути — не ночь жилья/);
 });
 
+test("price_package живой поездки: обратный путь, найденный как «туда», код сам считает обратным", () => {
+  // Случай из веб-чата 2026-09-14: Шымкент → Ташкент искали без component, и пакет «терял» обратную дорогу.
+  const leg = (id, from, to, departAt, arriveAt, amount) => ({
+    id, component: "transport_out", live: true, route: { from, to }, departAt, arriveAt, price: { amount, currency: "RUB" }, priceCovers: { travelers: 1 },
+  });
+  const snap = {
+    offers: [
+      leg("live_there", "Ташкент", "Шымкент", "2026-09-15T14:41:00+05:00", "2026-09-15T21:05:00+05:00", 1364),
+      leg("live_home", "Шымкент", "Ташкент", "2026-09-17T06:25:00+05:00", "2026-09-17T12:58:00+05:00", 1376),
+      { id: "live_hotel", component: "lodging", live: true, price: { amount: 5252, currency: "RUB" }, priceCovers: { travelers: 1, checkIn: "2026-09-15", checkOut: "2026-09-17", nights: 2 } },
+    ],
+  };
+  const r = pricePackageTool(snap, { offerIds: ["live_there", "live_home", "live_hotel"] });
+  assert.equal(r.status, "ok", r.summary);
+  assert.deepEqual(r.breakdown.map((b) => b.component).sort(), ["lodging", "transport_back", "transport_out"]);
+  assert.equal(snap.offers[1].component, "transport_out", "общее хранилище живых предложений не меняется");
+});
+
+test("runTurn: служебная разметка gpt-oss в имени инструмента не делает его «неизвестным»", async () => {
+  let calls = 0;
+  const chat = async () =>
+    ++calls === 1
+      ? {
+          role: "assistant",
+          content: null,
+          tool_calls: [
+            { id: "c1", type: "function", function: { name: "search_offers<|channel|>commentary", arguments: JSON.stringify({ component: "lodging", to: "Мурманск" }) } },
+          ],
+        }
+      : { role: "assistant", content: "Готово" };
+  const r = await runTurn({ userText: "жильё в Мурманске", snapshot: loadSnapshot(), chat });
+  const tool = r.history.find((m) => m.role === "tool");
+  assert.doesNotMatch(tool.content, /Неизвестный инструмент/);
+  assert.equal(r.reply, "Готово");
+});
+
 test("живой билет находится по id в расчёте пакета и в карточке", async () => {
   const realFetch = globalThis.fetch;
   const realToken = process.env.TRAVELPAYOUTS_TOKEN;

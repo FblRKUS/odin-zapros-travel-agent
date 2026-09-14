@@ -151,6 +151,7 @@ export async function liveFlights({ from, to, date, dateTo, component = "transpo
 
   const byId = new Map();
   for (const f of ok.flatMap((a) => a.json.data ?? [])) {
+    if (Date.parse(f?.departure_at) <= Date.now()) continue; // кэш хранит и уже улетевшие рейсы
     const offer = toOffer(f, component, origin, directory);
     if (!offer) continue;
     if (abroadOnly && (!offer.country || offer.country === origin.countryCode)) continue;
@@ -241,7 +242,7 @@ async function raspCity(city, key) {
  */
 export async function liveSchedule(
   { from, to, date, component = "transport_out", transport = "any" } = {},
-  { trainTariffs = trainTariffsFromPage } = {},
+  { trainTariffs = trainTariffsFromPage, now = Date.now() } = {},
 ) {
   const key = process.env.YANDEX_RASP_API_KEY;
   if (!key) return { problem: "нет YANDEX_RASP_API_KEY в переменных окружения", say: "Живое расписание сейчас недоступно." };
@@ -264,7 +265,8 @@ export async function liveSchedule(
   const sourceUrl = `https://rasp.yandex.ru/search/?fromId=${a.code}&toId=${b.code}&when=${date}`;
   // Варианты с пересадкой приходят без нитки (thread) — ponytail: берём только прямые, пересадки добавить при нужде.
   const offers = (r.json?.segments ?? [])
-    .filter((s) => s?.thread && typeof s.departure === "string" && typeof s.arrival === "string")
+    // Ушедшие сегодня не предлагаем: в веб-чате 2026-09-14 агент ночью взял поезд, ушедший в 14:41, и цены у него уже не было.
+    .filter((s) => s?.thread && typeof s.departure === "string" && typeof s.arrival === "string" && Date.parse(s.departure) > now)
     .map((s) => {
       const place = (s.tickets_info?.places ?? []).find((p) => typeof p?.price?.whole === "number");
       const minutes = Math.round((Date.parse(s.arrival) - Date.parse(s.departure)) / 60_000);

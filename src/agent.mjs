@@ -577,7 +577,27 @@ function transitNightsCheck(snapshot, offerIds) {
   };
 }
 
+// Обратный путь модель ищет тем же инструментом и забывает component: transport_back (веб-чат 2026-09-14:
+// Шымкент → Ташкент пришёл как «туда», и проверка ночей приняла возвращение домой за прибытие). Направление
+// определяет код по маршруту: первый по времени отъезд — «туда», путь в город отправления — «обратно».
+function orientLiveTransport(snapshot, offerIds) {
+  const ids = new Set(offerIds ?? []);
+  const legs = (snapshot?.offers ?? [])
+    .filter((o) => o.live && ids.has(o.id) && /^transport_/.test(o.component) && typeof o.departAt === "string" && o.route?.from)
+    .sort((a, b) => Date.parse(a.departAt) - Date.parse(b.departAt));
+  if (legs.length < 2) return snapshot;
+  const home = legs[0].route.from;
+  const fixed = new Map();
+  if (legs[0].component !== "transport_out") fixed.set(legs[0].id, { ...legs[0], component: "transport_out" });
+  for (const o of legs.slice(1)) {
+    const component = o.route.to === home ? "transport_back" : "transport_out";
+    if (component !== o.component) fixed.set(o.id, { ...o, component });
+  }
+  return fixed.size === 0 ? snapshot : { ...snapshot, offers: snapshot.offers.map((o) => fixed.get(o.id) ?? o) };
+}
+
 export function pricePackageTool(snapshot, args) {
+  snapshot = orientLiveTransport(snapshot, args?.offerIds);
   const result = pricePackage(snapshot, args?.offerIds);
   if (result.breakdown.length === 0) {
     return {
@@ -1321,7 +1341,7 @@ export async function defaultChat({ messages, tools, onDelta, idleMs = BOTHUB_ID
  * @param {Function} [options.chat] — обращение к модели: ({ messages, tools, onDelta }) => assistant-сообщение.
  *   По умолчанию — реальный вызов шлюза bothub.
  * @param {Function} [options.onEvent] — вызывается на каждое событие хода (для SSE)
- * @param {number} [options.maxRounds] — предохранитель от зацикливания, по умолчанию 8
+ * @param {number} [options.maxRounds] — предохранитель от зацикливания, по умолчанию 20
  * @returns {Promise<{ reply: string, history: Array<object>, events: Array<object>, problems: string[],
  *   cost: { calls: number, promptTokens: number, completionTokens: number, totalTokens: number, usd: number } }>}
  *   cost — сумма по всем обращениям к модели за этот ход (один ход часто зовёт модель несколько раз:
@@ -1338,7 +1358,9 @@ export async function runTurn({
   // и сравнение вариантов (compare_packages), которых PRD требует, а раньше не было. На восьми
   // раундах живой прогон 2026-09-14 обрывался на полпути с уже собранным пакетом. Раунд стоит
   // около $0,0002 — упираться в лимит дороже, чем дать ещё четыре.
-  maxRounds = 12,
+  // 20, а не 12: живой поиск тратит раунд на каждый шаг (туда, обратно, жильё, расчёт), и в веб-чате 2026-09-14
+  // визаран упёрся в 12 раундов без ответа. От зацикливания предел по-прежнему защищает.
+  maxRounds = 20,
 } = {}) {
   const events = [];
   const problems = [];
@@ -1376,7 +1398,7 @@ export async function runTurn({
     try {
       assistantMessage = await chat({
         // Дата нужна для запросов вида «до 16.09»: без неё модель не знает ни года, ни сегодняшнего дня.
-        messages: [{ role: "system", content: `${SYSTEM_PROMPT}\n\nСегодня ${new Date().toISOString().slice(0, 10)}.` }, ...convo],
+        messages: [{ role: "system", content: `${SYSTEM_PROMPT}\n\nСейчас ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC — у пользователя может быть уже другая дата; ушедшие рейсы и поезда не предлагай.` }, ...convo],
         tools: TOOLS,
         onDelta: (delta) => {
           // Рассуждение приходит по токену. Сыпать по событию на каждый кусок нельзя:
@@ -1425,7 +1447,8 @@ export async function runTurn({
 
     let askedQuestion = null;
     for (const call of toolCalls) {
-      const name = call.function?.name;
+      // gpt-oss иногда дописывает к имени служебную разметку: «search_offers<|channel|>commentary» (веб-чат 2026-09-14).
+      const name = String(call.function?.name ?? "").split("<|")[0];
       emit({ type: "progress", message: TOOL_PROGRESS[name] ?? `Вызываю ${name}` });
 
       let args;
