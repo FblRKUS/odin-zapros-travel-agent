@@ -1049,6 +1049,7 @@ export async function runTurn({
   let askUserCount = countAskUserAsks(convo);
 
   let lastPackage = null;
+  let retriedEmpty = false;
   for (let round = 1; round <= maxRounds; round += 1) {
     emit({ type: "progress", message: `Ход ${round}: обращаюсь к модели` });
 
@@ -1079,14 +1080,26 @@ export async function runTurn({
     if (assistantMessage?.usage) emit({ type: "usage", round, usage: assistantMessage.usage, totalUsd: cost.usd });
 
     const toolCalls = assistantMessage?.tool_calls ?? [];
-    convo.push({
-      role: "assistant",
-      content: assistantMessage?.content ?? null,
-      ...(toolCalls.length ? { tool_calls: toolCalls } : {}),
-    });
+    // Пустой ответ — ни текста, ни инструментов (веб-чат 2026-09-14, Самарканд: пустое облачко вместо
+    // пакета). В историю его не кладём и раунд один раз повторяем: модель отвечает с разбросом.
+    const empty = toolCalls.length === 0 && !String(assistantMessage?.content ?? "").trim();
+    if (empty && !retriedEmpty) {
+      retriedEmpty = true;
+      continue;
+    }
+    if (!empty) {
+      convo.push({
+        role: "assistant",
+        content: assistantMessage?.content ?? null,
+        ...(toolCalls.length ? { tool_calls: toolCalls } : {}),
+      });
+    }
 
     if (toolCalls.length === 0) {
-      const reply = assistantMessage?.content ?? "";
+      if (empty) problems.push("модель дважды вернула пустой ответ");
+      const reply = empty
+        ? "Не получилось собрать ответ: модель ответила пустотой. Попробуй повторить запрос."
+        : assistantMessage.content;
       emit({ type: "done", reply, ...(lastPackage ? { package: lastPackage } : {}) });
       return { reply, history: convo, events, problems, cost, package: lastPackage };
     }

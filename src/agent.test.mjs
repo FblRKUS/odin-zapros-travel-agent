@@ -615,3 +615,23 @@ test("price_package требует решения про ночь наканун
   assert.match(noEve.next, /заездом 2026-10-14/);
   assert.equal(pricePackageTool(snap, { offerIds: [...skd, "skd_muborak_4n"] }).status, "ok");
 });
+
+test("runTurn повторяет раунд при пустом ответе модели и не отдаёт пустоту", async () => {
+  const snap = loadSnapshot();
+  // Первый раз модель молчит, второй — отвечает: пользователь получает ответ, пустоты в истории нет.
+  let calls = 0;
+  const retried = await runTurn({
+    userText: "Привет",
+    snapshot: snap,
+    chat: async () => (++calls === 1 ? { role: "assistant", content: null } : { role: "assistant", content: "Готово" }),
+  });
+  assert.equal(calls, 2);
+  assert.equal(retried.reply, "Готово");
+  assert.deepEqual(retried.problems, []);
+  assert.ok(retried.history.every((m) => m.role !== "assistant" || m.content || m.tool_calls));
+
+  // Модель молчит дважды — понятный текст вместо пустого облачка и запись в problems.
+  const silent = await runTurn({ userText: "Привет", snapshot: snap, chat: async () => ({ role: "assistant", content: "  " }) });
+  assert.match(silent.reply, /пустотой/);
+  assert.ok(silent.problems.some((p) => /пустой ответ/.test(p)));
+});
