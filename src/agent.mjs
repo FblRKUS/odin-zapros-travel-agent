@@ -13,7 +13,7 @@
 import { searchOffers, priceRub } from "./snapshot.mjs";
 import { pricePackage, comparePackages } from "./pricing.mjs";
 import { routeCost, departureBoard, nearbyDates, placesForGoal, PLACE_GOALS, DAY_MS } from "./sources.mjs";
-import { liveFlights } from "./live.mjs";
+import { liveFlights, liveSchedule } from "./live.mjs";
 
 // Защита от зацикливания, а не норма. Цель PRD «полный пакет не больше чем за 3 уточнения» мерит прогон
 // (scenarios/eval.mjs). Жёсткий запрет на четвёртый вопрос заставлял агента угадывать там, где по правилам
@@ -46,6 +46,9 @@ ask_user; спрашивай только то, что действительн�
 Снимок — только заранее собранные эталонные маршруты. Если нужного маршрута в нём нет, ищи билеты через
 search_flights_live: город назначения не указывай, если пользователю подходит любое направление; «в другую страну» — abroadOnly.
 Не предлагай вылет из другого города, если пользователь не говорил, что может туда добраться.
+Поезда, автобусы и точное расписание рейсов между городами, в том числе между странами, — search_transport_live.
+Когда нужно выехать в соседнюю страну или ехать недалеко, проверь и наземный транспорт до ближайших городов:
+он часто дешевле самолёта.
 Дату и время прилёта бери из найденного билета — у пользователя их не спрашивай, он их не знает.
 «(+1)» в названии рейса значит прилёт на следующий день. Ночь накануне — ночь перед датой прилёта:
 прилёт 15-го в 04:55 — это ночь с 14-го на 15-е.
@@ -343,6 +346,28 @@ export const TOOLS = [
   {
     type: "function",
     function: {
+      name: "search_transport_live",
+      description:
+        "Живое расписание между двумя городами из Яндекс Расписаний: поезда, автобусы, электрички и рейсы, в том числе " +
+        "международные — прямые варианты на дату с временем отправления и прибытия. Цен у поездов и автобусов источник " +
+        "обычно не даёт: такие варианты показывай как «цена неизвестна» со ссылкой на расписание.",
+      parameters: {
+        type: "object",
+        properties: {
+          from: { type: "string", description: "Город отправления по-русски" },
+          to: { type: "string", description: "Город назначения по-русски" },
+          date: { type: "string", description: "Дата отправления, YYYY-MM-DD" },
+          transport: { type: "string", enum: ["any", "train", "bus", "suburban", "plane"], description: "Вид транспорта; по умолчанию любой" },
+          component: { type: "string", enum: ["transport_out", "transport_back"], description: "Туда или обратно; по умолчанию туда" },
+        },
+        required: ["from", "to", "date"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "ask_user",
       description:
         "Задаёт пользователю один уточняющий вопрос с готовыми вариантами ответа и завершает текущий ход — " +
@@ -576,6 +601,42 @@ export async function searchFlightsLiveTool(args) {
     next:
       "Выбери подходящие id и передай в price_package. Цены — из кэша поисков: назови пользователю дату обновления кэша " +
       "и скажи, что перед покупкой цену надо проверить по ссылке",
+  };
+}
+
+export async function searchTransportLiveTool(args) {
+  const result = await liveSchedule(args ?? {});
+  if (result.problem) {
+    return {
+      status: "error",
+      summary: result.say,
+      next:
+        "Проверь города по-русски и дату YYYY-MM-DD и повтори один раз; если снова не выйдет — скажи пользователю, " +
+        "что расписание сейчас не ответило",
+      problem: result.problem,
+    };
+  }
+  for (const o of result.offers) liveOffers.set(o.id, o);
+  while (liveOffers.size > LIVE_OFFERS_LIMIT) liveOffers.delete(liveOffers.keys().next().value);
+  const where = `${result.origin.name} → ${result.destination.name}, ${args?.date}`;
+  if (result.offers.length === 0) {
+    return {
+      status: "warning",
+      summary: `Живое расписание: прямых вариантов нет (${where})`,
+      next: "Попробуй другой вид транспорта, соседнюю дату или ближайший крупный город; варианты не выдумывай",
+    };
+  }
+  const shown = result.offers.slice(0, 12);
+  return {
+    status: "ok",
+    summary:
+      `Живое расписание (${where}), вариантов ${result.offers.length}: ` +
+      shown.map((o) => `${o.id}: ${o.title}, ${o.price ? `${o.price.amount} ${o.price.currency}` : "цена неизвестна"}`).join("; ") +
+      (result.offers.length > shown.length ? `; и ещё ${result.offers.length - shown.length}` : "") +
+      `. Расписание: ${result.offers[0].sourceUrl}`,
+    next:
+      "Варианты без цены не клади в price_package и не называй самыми дешёвыми: покажи их пользователю со ссылкой " +
+      "на расписание и скажи, что цену надо проверить у перевозчика. Варианты с ценой передавай в price_package",
   };
 }
 
@@ -910,6 +971,8 @@ async function dispatchTool(name, args, snapshot, askUserCount) {
       return comparePackagesTool(withLiveOffers(snapshot), args);
     case "search_flights_live":
       return searchFlightsLiveTool(args);
+    case "search_transport_live":
+      return searchTransportLiveTool(args);
     case "ask_user":
       return askUserTool(args, askUserCount);
     default:
@@ -932,6 +995,7 @@ const TOOL_PROGRESS = {
   find_places: "Подбираю места под цель поездки",
   compare_packages: "Сравниваю варианты",
   search_flights_live: "Ищу билеты в живом источнике",
+  search_transport_live: "Смотрю поезда, автобусы и рейсы в расписании",
   ask_user: "Формулирую уточняющий вопрос",
 };
 

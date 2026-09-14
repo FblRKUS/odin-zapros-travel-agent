@@ -26,7 +26,7 @@ async function findCity(name) {
   if (r.problem) return { problem: `автоподсказка городов: ${r.problem}` };
   const c = Array.isArray(r.json) ? r.json[0] : null;
   if (!c?.code) return { problem: `город «${name}» не найден` };
-  return { code: c.code, name: c.name ?? name, countryCode: c.country_code ?? null };
+  return { code: c.code, name: c.name ?? name, countryCode: c.country_code ?? null, coordinates: c.coordinates ?? null };
 }
 
 // Справочник городов (~3,5 МБ) грузим один раз на процесс: в ответе с ценами у назначения
@@ -150,4 +150,75 @@ export async function liveFlights({ from, to, date, dateTo, component = "transpo
   }
   const offers = [...byId.values()].sort((a, b) => a.price.amount - b.price.amount);
   return { offers, origin, destination, days };
+}
+
+// ---- Яндекс Расписания: поезда, автобусы и рейсы между городами, в том числе между странами ----
+// Проверено 2026-09-14: Ташкент → Шымкент отдаёт поезд 001Ь «Ташкент — Алматы» и рейсы; цен у поездов нет.
+// На ошибках API кладёт в ответ адрес запроса вместе с ключом — тело ошибки наружу не отдаём, только HTTP-статус.
+const RASP_URL = "https://api.rasp.yandex.net/v3.0";
+const TRANSPORT_NAMES = { train: "поезд", suburban: "электричка", bus: "автобус", plane: "рейс", water: "теплоход", helicopter: "вертолёт" };
+
+// Код города в Расписаниях — по координатам из автоподсказки Travelpayouts.
+async function raspCity(city, key) {
+  const { lat, lon } = city.coordinates ?? {};
+  if (typeof lat !== "number" || typeof lon !== "number") return { problem: `у города «${city.name}» нет координат` };
+  const r = await getJson(`${RASP_URL}/nearest_settlement/?apikey=${key}&lat=${lat}&lng=${lon}&distance=30&lang=ru_RU&format=json`);
+  if (r.problem || !r.json?.code) return { problem: `Расписания не нашли город «${city.name}»${r.problem ? `: ${r.problem}` : ""}` };
+  return { code: r.json.code };
+}
+
+/**
+ * Живое расписание между городами: прямые варианты на дату. transport — any | train | bus | suburban | plane.
+ * Цен у поездов и автобусов источник обычно не даёт — у таких предложений price: null.
+ * Успех: { offers, origin, destination }. Неудача: { problem, say }.
+ */
+export async function liveSchedule({ from, to, date, component = "transport_out", transport = "any" } = {}) {
+  const key = process.env.YANDEX_RASP_API_KEY;
+  if (!key) return { problem: "нет YANDEX_RASP_API_KEY в переменных окружения", say: "Живое расписание сейчас недоступно." };
+  if (typeof from !== "string" || !from.trim() || typeof to !== "string" || !to.trim()) {
+    return { problem: "from/to — нужны города отправления и назначения", say: "Не понял, откуда и куда ехать." };
+  }
+  if (!ISO_DAY.test(date ?? "")) return { problem: "date — нужна дата YYYY-MM-DD", say: "Не понял дату поездки." };
+
+  const [origin, destination] = await Promise.all([findCity(from), findCity(to)]);
+  if (origin.problem) return { problem: origin.problem, say: `Не нашёл город «${from}».` };
+  if (destination.problem) return { problem: destination.problem, say: `Не нашёл город «${to}».` };
+  const [a, b] = await Promise.all([raspCity(origin, key), raspCity(destination, key)]);
+  if (a.problem || b.problem) return { problem: a.problem ?? b.problem, say: "Расписания не знают один из городов." };
+
+  const types = transport === "any" ? "" : `&transport_types=${transport}`;
+  const r = await getJson(`${RASP_URL}/search/?apikey=${key}&from=${a.code}&to=${b.code}&date=${date}${types}&limit=100&lang=ru_RU&format=json`);
+  if (r.problem) return { problem: `расписание: ${r.problem}`, say: "Живое расписание не ответило." };
+
+  const checkedAt = `${new Date().toISOString().slice(0, 19)}Z`;
+  const sourceUrl = `https://rasp.yandex.ru/search/?fromId=${a.code}&toId=${b.code}&when=${date}`;
+  // Варианты с пересадкой приходят без нитки (thread) — ponytail: берём только прямые, пересадки добавить при нужде.
+  const offers = (r.json?.segments ?? [])
+    .filter((s) => s?.thread && typeof s.departure === "string" && typeof s.arrival === "string")
+    .map((s) => {
+      const place = (s.tickets_info?.places ?? []).find((p) => typeof p?.price?.whole === "number");
+      const minutes = Math.round((Date.parse(s.arrival) - Date.parse(s.departure)) / 60_000);
+      const days = Math.round((Date.parse(s.arrival.slice(0, 10)) - Date.parse(s.departure.slice(0, 10))) / DAY_MS);
+      const kind = TRANSPORT_NAMES[s.thread.transport_type] ?? s.thread.transport_type;
+      return {
+        id: `live_rasp_${component === "transport_back" ? "back" : "out"}_${s.thread.uid}_${s.departure.slice(0, 16).replace(/\D/g, "")}`,
+        component,
+        title:
+          `${kind} ${s.thread.number} «${s.thread.title}», ${s.from?.title} ${hm(s.departure)} → ${s.to?.title} ${hm(s.arrival)}` +
+          `${days > 0 ? ` (+${days})` : ""}, ${Math.floor(minutes / 60)} ч${minutes % 60 ? ` ${minutes % 60} мин` : ""} в пути`,
+        route: { from: origin.name, to: destination.name },
+        country: destination.countryCode,
+        transport: s.thread.transport_type,
+        departAt: s.departure,
+        arriveAt: s.arrival,
+        price: place ? { amount: place.price.whole + (place.price.cents ?? 0) / 100, currency: place.currency ?? "RUB" } : null,
+        priceCovers: { travelers: 1, date: s.departure.slice(0, 10) },
+        note: place ? "Цена из Яндекс Расписаний" : "Расписание из Яндекс Расписаний; цену источник не даёт — проверь у перевозчика",
+        sourceUrl,
+        checkedAt,
+        foundVia: "other",
+        live: true,
+      };
+    });
+  return { offers, origin, destination };
 }

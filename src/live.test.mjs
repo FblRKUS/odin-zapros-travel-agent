@@ -1,14 +1,16 @@
 // Самопроверка живого источника билетов на подменённом fetch — без сети и настоящего токена.
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { liveFlights } from "./live.mjs";
+import { liveFlights, liveSchedule } from "./live.mjs";
 
 const originalFetch = globalThis.fetch;
-const originalToken = process.env.TRAVELPAYOUTS_TOKEN;
+const originalEnv = { TRAVELPAYOUTS_TOKEN: process.env.TRAVELPAYOUTS_TOKEN, YANDEX_RASP_API_KEY: process.env.YANDEX_RASP_API_KEY };
 afterEach(() => {
   globalThis.fetch = originalFetch;
-  if (originalToken === undefined) delete process.env.TRAVELPAYOUTS_TOKEN;
-  else process.env.TRAVELPAYOUTS_TOKEN = originalToken;
+  for (const [name, value] of Object.entries(originalEnv)) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
 });
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -65,4 +67,41 @@ test("liveFlights: сбой источника цен — данными, а н�
   const r = await liveFlights({ from: "Ташкент", date: "2026-09-15" });
   assert.match(r.problem, /билеты: HTTP 500/);
   assert.ok(r.say);
+});
+
+test("liveSchedule: поезд между городами разных стран из Яндекс Расписаний, без цены — price null", async () => {
+  process.env.YANDEX_RASP_API_KEY = "секретный-ключ";
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.startsWith("https://autocomplete.travelpayouts.com/")) {
+      return u.includes(encodeURIComponent("Ташкент"))
+        ? json([{ code: "TAS", name: "Ташкент", country_code: "UZ", coordinates: { lon: 69.24, lat: 41.3 } }])
+        : json([{ code: "CIT", name: "Шымкент", country_code: "KZ", coordinates: { lon: 69.59, lat: 42.32 } }]);
+    }
+    if (u.includes("/nearest_settlement/")) return json({ code: u.includes("lat=41.3&") ? "c10335" : "c22176" });
+    // Форма снята живым запросом 2026-09-14; вариант с пересадкой приходит без нитки.
+    return json({
+      segments: [
+        {
+          thread: { uid: "001YA_0_2", number: "001Ь", title: "Ташкент — Алматы", transport_type: "train" },
+          from: { title: "Ташкент-Центральный" },
+          to: { title: "Шымкент" },
+          departure: "2026-09-15T14:41:00+05:00",
+          arrival: "2026-09-15T21:05:00+05:00",
+          tickets_info: { et_marker: false, places: [] },
+        },
+        { has_transfers: true, departure: "2026-09-15T12:00:00+05:00", arrival: "2026-09-15T20:40:00+05:00", details: [] },
+      ],
+    });
+  };
+
+  const r = await liveSchedule({ from: "Ташкент", to: "Шымкент", date: "2026-09-15" });
+  assert.equal(r.problem, undefined);
+  assert.equal(r.offers.length, 1, "вариант с пересадкой без нитки в предложение не превращаем");
+  const [train] = r.offers;
+  assert.equal(train.transport, "train");
+  assert.equal(train.price, null, "цену Расписания не дали — не выдумываем");
+  assert.match(train.title, /поезд 001Ь «Ташкент — Алматы», Ташкент-Центральный 14:41 → Шымкент 21:05, 6 ч 24 мин/);
+  assert.match(train.sourceUrl, /fromId=c10335&toId=c22176&when=2026-09-15/);
+  assert.ok(!train.sourceUrl.includes("секретный-ключ"), "ключ API не попадает в ссылку для пользователя");
 });

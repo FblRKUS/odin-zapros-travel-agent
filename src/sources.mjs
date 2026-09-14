@@ -171,7 +171,9 @@ export async function departureBoard({ iata, date } = {}) {
     let detail = "";
     try {
       const errBody = await res.json();
-      detail = errBody?.error ?? errBody?.errors?.[0]?.message ?? "";
+      // Только текст: объект ошибки Расписаний содержит адрес запроса вместе с ключом API.
+      detail =
+        (typeof errBody?.error === "string" ? errBody.error : errBody?.error?.text) ?? errBody?.errors?.[0]?.message ?? "";
     } catch {
       // тело не JSON — оставляем detail пустым, HTTP-статуса достаточно для диагностики
     }
