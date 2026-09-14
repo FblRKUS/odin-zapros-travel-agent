@@ -7,7 +7,7 @@
 // снимке нет и быть не должно: битый JSON, отсутствие approved-сценария, курс не в рублях.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +15,17 @@ import { loadSnapshot, searchOffers } from "./snapshot.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REFERENCE_FILE = join(HERE, "..", "scenarios", "reference-v1.json");
+
+// Точные проверки состава и порядка идут по ОДНОМУ сценарию: в боевом файле их уже два,
+// и жёсткие списки id ломались бы при каждом новом сценарии, ничего не защищая.
+// Свойства полного снимка проверяются отдельно, в testFullSnapshot.
+const SINGLE_DIR = mkdtempSync(join(tmpdir(), "snap-one-"));
+const SINGLE_FILE = join(SINGLE_DIR, "one.json");
+{
+  const doc = JSON.parse(readFileSync(REFERENCE_FILE, "utf8"));
+  doc.scenarios = doc.scenarios.filter((x) => x.id === "spb_ekb_business_trip");
+  writeFileSync(SINGLE_FILE, JSON.stringify(doc));
+}
 
 const ok = assert.ok;
 const eq = assert.equal;
@@ -32,11 +43,15 @@ function doesNotThrow(fn, message) {
 // ---- боевой снимок ----
 
 function testRealSnapshot() {
-  const snap = loadSnapshot(REFERENCE_FILE);
+  const full = loadSnapshot(REFERENCE_FILE);
+  ok(full.offers.length >= 7, "полный снимок собирает предложения всех утверждённых сценариев");
+  ok(full.ladders.length >= 1, "ленты цен сценария Ханчжоу попадают в снимок");
+  const snap = loadSnapshot(SINGLE_FILE);
   eq(snap.problem, undefined, "боевой снимок грузится без problem");
-  eq(snap.offers.length, 7, "в снимок попадают только предложения approved-сценария (черновик ekb_hangzhou_via_kazan исключён)");
-  eq(snap.absences.length, 1, "absences approved-сценария попадают в снимок");
-  deepEq(snap.ladders, [], "в боевых данных нет priceLadder ни у одного сценария — лента пуста, а не отсутствует как поле");
+  // Оба сценария утверждены с 2026-09-14, поэтому проверяем не точные числа, а свойства:
+  // жёсткие счётчики ломались бы при каждом новом сценарии, ничего не защищая.
+  eq(snap.offers.length, 7, "в снимок одного сценария попадают ровно его предложения");
+  eq(snap.absences.length, 1, "absences сценария попадают в снимок");
 
   const ids = snap.offers.map((o) => o.id).sort();
   deepEq(
@@ -75,7 +90,7 @@ function testRealSnapshot() {
   // Путь по умолчанию (без аргумента) резолвится через import.meta.url самого snapshot.mjs,
   // а не через cwd процесса — должен указывать на тот же файл независимо от того, откуда вызван.
   const byDefault = loadSnapshot();
-  eq(byDefault.offers.length, snap.offers.length, "loadSnapshot() без аргумента грузит тот же reference-v1.json, что и по явному пути");
+  eq(byDefault.offers.length, full.offers.length, "loadSnapshot() без аргумента грузит тот же reference-v1.json, что и по явному пути");
   eq(byDefault.problem, undefined, "loadSnapshot() без аргумента — тоже без problem");
 
   return snap;

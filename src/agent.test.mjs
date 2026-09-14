@@ -117,12 +117,15 @@ await test("compactHistory: результаты инструментов ужи
 
 // ==================== 1. Обёртки инструментов на реальном снимке (без runTurn) ====================
 
-await test("searchOffersTool: находит единственное жильё снимка, next указывает на price_package", () => {
+await test("searchOffersTool: находит жильё снимка, next указывает на price_package", () => {
   const r = searchOffersTool(snapshot, { component: "lodging" });
   assert.equal(r.status, "ok");
-  assert.equal(r.offers.length, 1);
-  assert.equal(r.offers[0].id, "tea_rose_hotel");
-  assert.match(r.summary, /Найдено предложений: 1/);
+  // Со сбора сценария Ханчжоу (2026-09-14) жилья в снимке несколько — проверяем,
+  // что поиск его находит и что искомый отель командировки среди найденного,
+  // а не жёсткое число, которое ломается при каждом новом сценарии.
+  assert.ok(r.offers.length >= 1);
+  assert.ok(r.offers.some((o) => o.id === "tea_rose_hotel"));
+  assert.match(r.summary, /Найдено предложений: \d+/);
   assert.match(r.next, /price_package/);
 });
 
