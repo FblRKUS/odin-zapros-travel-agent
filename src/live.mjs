@@ -10,9 +10,9 @@ const CITIES_URL = "https://api.travelpayouts.com/data/ru/cities.json";
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_DAYS = 7;
 
-async function getJson(url) {
+async function getJson(url, headers) {
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!res.ok) return { problem: `HTTP ${res.status}` };
     return { json: await res.json() };
   } catch (e) {
@@ -307,4 +307,133 @@ export async function liveSchedule(
     }
   }
   return { offers, origin, destination };
+}
+
+// ---- Ostrovok: жильё для поездок вне снимка (решение автора 2026-09-14 — Playwright, пока нет ключа ETG) ----
+// Проверено 2026-09-14: город → регион и адрес выдачи — multicomplete.json без браузера; страница города
+// /hotel/<страна>/<город>/ сама запрашивает POST /hotel/search/v2/site/serp — 20 самых дешёвых отелей с тарифами.
+// robots.txt эти адреса не закрывает (закрыт /hotels*); капчи для Chrome без окна нет.
+const OSTROVOK = "https://ostrovok.ru";
+const SHARED_BED = /кровать в общем|место в общем|капсул/i;
+const MEALS = { nomeal: "без питания", breakfast: "завтрак", halfboard: "полупансион", fullboard: "полный пансион", allinclusive: "всё включено" };
+const ruDate = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+
+async function ostrovokRegion(name) {
+  const r = await getJson(`${OSTROVOK}/api/site/multicomplete.json?query=${encodeURIComponent(name)}&locale=ru`, {
+    "User-Agent": "Mozilla/5.0 (odin-zapros travel agent)",
+  });
+  if (r.problem) return { problem: `подсказка городов Ostrovok: ${r.problem}` };
+  const regions = r.json?.regions ?? [];
+  const region = regions.find((x) => x.type === "City" && x.slug) ?? regions.find((x) => x.slug);
+  if (!region) return { problem: `город «${name}» не найден на Ostrovok`, notFound: true };
+  return { id: region.id, name: region.name, slug: region.slug, countryCode: region.country_code ?? null };
+}
+
+// Ответ выдачи → предложения в формате снимка: у каждого отеля самый дешёвый подходящий тариф.
+// Общая ванная — всё ещё отдельный номер (О1); кровать в общем номере — нет.
+export function lodgingOffersFrom(serp, { region, checkIn, checkOut, nights, guests = 1, privateRoomOnly = false, checkedAt }) {
+  const offers = [];
+  for (const h of serp?.hotels ?? []) {
+    const v = h?.static_vm;
+    if (!v?.name) continue;
+    const priced = (h.rates ?? [])
+      .map((rate) => ({ rate, pay: rate?.payment_options?.payment_types?.[0] }))
+      .filter(({ rate, pay }) => Number.isFinite(Number(pay?.show_amount)) && (!privateRoomOnly || !SHARED_BED.test(rate.room_name ?? "")))
+      .sort((a, b) => Number(a.pay.show_amount) - Number(b.pay.show_amount));
+    if (priced.length === 0) continue;
+    const { rate, pay } = priced[0];
+    const room = rate.room_name ?? "номер";
+    const km = Number(v.search_region_center_distance);
+    const distance = Number.isFinite(km) ? (km < 1 ? `${Math.round(km * 1000)} м` : `${km.toFixed(1).replace(".", ",")} км`) : null;
+    const meal = (rate.meal ?? []).map((m) => MEALS[m] ?? m).join(", ");
+    const freeCancel = rate.cancellation_info?.free_cancellation_before;
+    const perNight = Number(pay.average_show_price_per_day);
+    offers.push({
+      id: `live_hotel_${v.master_id ?? v.otahotel_id}_${checkIn.replace(/-/g, "")}_${nights}n_g${guests}${privateRoomOnly ? "_private" : ""}`,
+      component: "lodging",
+      title: `${v.name}${v.address ? `, ${v.address}` : ""} — ${room}${distance ? `, ${distance} от центра` : ""}`,
+      lodgingType: String(v.kind ?? "").toLowerCase() || null,
+      privateRoom: !SHARED_BED.test(room),
+      sharedBathroom: /общая ванная/i.test(room),
+      city: v.city ?? region.name,
+      country: region.countryCode,
+      coordinates: Number.isFinite(v.longitude) && Number.isFinite(v.latitude) ? [v.longitude, v.latitude] : null,
+      distanceKm: Number.isFinite(km) ? Math.round(km * 100) / 100 : null,
+      price: { amount: Number(pay.show_amount), currency: pay.show_currency_code ?? pay.currency_code ?? "RUB" },
+      priceCovers: { travelers: guests, checkIn, checkOut, nights },
+      note:
+        `Цена со страницы выдачи Ostrovok за ${nights} ноч.` +
+        (Number.isFinite(perNight) ? `, в среднем ${Math.round(perNight)} за ночь` : "") +
+        `${meal ? `; ${meal}` : ""}; ${freeCancel ? `бесплатная отмена до ${freeCancel.slice(0, 10)}` : "без бесплатной отмены"}` +
+        (v.rating_total ? `; оценка ${v.rating_total}` : ""),
+      sourceUrl: `${OSTROVOK}/hotel/${v.region_catalog_slug ?? region.slug}/mid${v.master_id}/${v.otahotel_id}/?dates=${ruDate(checkIn)}-${ruDate(checkOut)}&guests=${guests}`,
+      checkedAt,
+      foundVia: "aggregator",
+      live: true,
+    });
+  }
+  return offers.sort((a, b) => a.price.amount - b.price.amount);
+}
+
+// Выдача города через Playwright: страница сама запрашивает serp — перехватываем ответ, вёрстку не разбираем.
+// ponytail: новый браузер на каждый вызов (~5–10 с); держать один открытым — если запросов жилья станет много.
+export async function serpFromPage(url) {
+  let chromium;
+  try {
+    ({ chromium } = await import("playwright-core"));
+  } catch {
+    return { problem: "нет playwright-core — выполни npm install" };
+  }
+  let browser;
+  try {
+    browser = await chromium.launch({ channel: "chrome", headless: true });
+    const page = await browser.newPage({ locale: "ru-RU", viewport: { width: 1400, height: 1000 } });
+    const answers = [];
+    const isSerp = (r) => r.url().includes("/hotel/search/v2/site/serp");
+    page.on("response", (r) => {
+      if (isSerp(r)) answers.push(r.json().catch(() => null));
+    });
+    const first = page.waitForResponse(isSerp, { timeout: 45_000 }).catch(() => null);
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 40_000 });
+    await first;
+    // Цены могут досчитываться несколькими ответами — ждём ответ с search_finished, но не дольше 15 с.
+    for (let i = 0; i < 15; i += 1) {
+      if ((await Promise.all(answers)).some((j) => j?.search_finished)) break;
+      await page.waitForTimeout(1000);
+    }
+    const got = (await Promise.all(answers)).filter(Boolean);
+    const serp = got.findLast((j) => j.search_finished) ?? got.at(-1);
+    return serp ? { serp } : { problem: "страница выдачи Ostrovok не прислала отели" };
+  } catch (e) {
+    return { problem: `страница выдачи Ostrovok: ${String(e.message).split("\n")[0]}` };
+  } finally {
+    await browser?.close();
+  }
+}
+
+/**
+ * Живое жильё в городе на даты. city — по-русски; checkIn — YYYY-MM-DD; nights — целое 1..30; guests — целое 1..6;
+ * privateRoomOnly — без кроватей в общем номере; maxDistanceKm — не дальше от центра.
+ * Успех: { offers, region, checkOut, searchUrl }. Неудача: { problem, say }.
+ */
+export async function liveLodging({ city, checkIn, nights, guests = 1, privateRoomOnly = false, maxDistanceKm } = {}, { serp = serpFromPage } = {}) {
+  if (typeof city !== "string" || !city.trim()) return { problem: "city — нужен город", say: "Не понял, в каком городе искать жильё." };
+  if (!ISO_DAY.test(checkIn ?? "")) return { problem: "checkIn — нужна дата YYYY-MM-DD", say: "Не понял дату заезда." };
+  if (!Number.isInteger(nights) || nights < 1 || nights > 30) return { problem: "nights — целое от 1 до 30", say: "Не понял, на сколько ночей нужно жильё." };
+  if (!Number.isInteger(guests) || guests < 1 || guests > 6) return { problem: "guests — целое от 1 до 6", say: "Не понял, на сколько гостей искать." };
+
+  const region = await ostrovokRegion(city);
+  if (region.problem) {
+    return { problem: region.problem, say: region.notFound ? `Не нашёл город «${city}» на Ostrovok.` : "Ostrovok сейчас не ответил — повтори чуть позже." };
+  }
+  const checkOut = new Date(Date.parse(checkIn) + nights * DAY_MS).toISOString().slice(0, 10);
+  const searchUrl = `${OSTROVOK}/hotel/${region.slug}/?dates=${ruDate(checkIn)}-${ruDate(checkOut)}&guests=${guests}&sort=price.asc&type_tab=hotels&cur=RUB`;
+  const got = await serp(searchUrl);
+  if (got.problem) return { problem: got.problem, say: "Не получилось загрузить выдачу жилья Ostrovok." };
+
+  const checkedAt = `${new Date().toISOString().slice(0, 19)}Z`;
+  const offers = lodgingOffersFrom(got.serp, { region, checkIn, checkOut, nights, guests, privateRoomOnly, checkedAt }).filter(
+    (o) => typeof maxDistanceKm !== "number" || (o.distanceKm ?? Infinity) <= maxDistanceKm,
+  );
+  return { offers, region, checkOut, searchUrl };
 }

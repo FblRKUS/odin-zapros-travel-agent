@@ -346,8 +346,8 @@ await test("nearbyDatesTool: невалидный lodgingOfferId — валов�
 
 // ==================== 2. Форма схем инструментов ====================
 
-await test("TOOLS: десять инструментов с ожидаемыми именами", () => {
-  assert.equal(TOOLS.length, 10);
+await test("TOOLS: одиннадцать инструментов с ожидаемыми именами", () => {
+  assert.equal(TOOLS.length, 11);
   assert.deepEqual(
     TOOLS.map((t) => t.function.name).sort(),
     [
@@ -359,6 +359,7 @@ await test("TOOLS: десять инструментов с ожидаемыми
       "price_package",
       "route_cost",
       "search_flights_live",
+      "search_lodging_live",
       "search_offers",
       "search_transport_live",
     ].sort(),
@@ -680,7 +681,7 @@ test("живой билет находится по id в расчёте пак�
     const priced = pricePackageTool(snap, { offerIds: [id] });
     assert.equal(priced.status, "ok", "для маршрута вне снимка отсутствие жилья — не ошибка пакета");
     assert.equal(priced.totalRub, 6100);
-    assert.match(priced.next, /чего нет в пакете/);
+    assert.match(priced.next, /В пакете нет/);
     assert.match(buildPackage(snap, priced).breakdown[0].sourceUrl, /aviasales\.ru\/search\/TAS1509ALA1/);
   } finally {
     globalThis.fetch = realFetch;

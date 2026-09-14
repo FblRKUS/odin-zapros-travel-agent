@@ -1,7 +1,7 @@
 // Самопроверка живого источника билетов на подменённом fetch — без сети и настоящего токена.
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { liveFlights, liveSchedule, trainTariffsFrom } from "./live.mjs";
+import { liveFlights, liveLodging, liveSchedule, lodgingOffersFrom, trainTariffsFrom } from "./live.mjs";
 
 const originalFetch = globalThis.fetch;
 const originalEnv = { TRAVELPAYOUTS_TOKEN: process.env.TRAVELPAYOUTS_TOKEN, YANDEX_RASP_API_KEY: process.env.YANDEX_RASP_API_KEY };
@@ -152,4 +152,60 @@ test("liveSchedule: поезд между городами разных стра
   assert.match(train.title, /поезд 001Ь «Ташкент — Алматы», Ташкент-Центральный 14:41 → Шымкент 21:05, 6 ч 24 мин/);
   assert.match(train.sourceUrl, /fromId=c10335&toId=c22176&when=2026-09-15/);
   assert.ok(!train.sourceUrl.includes("секретный-ключ"), "ключ API не попадает в ссылку для пользователя");
+});
+
+test("lodgingOffersFrom: отели из выдачи Ostrovok — самый дешёвый подходящий тариф, кровать в общем номере отмечена", () => {
+  // Форма снята с выдачи Мурманска 2026-09-14 (POST /hotel/search/v2/site/serp), лишние поля убраны.
+  const rate = (room, amount) => ({
+    room_name: room,
+    meal: ["nomeal"],
+    cancellation_info: { free_cancellation_before: "2026-10-13T11:00:00Z" },
+    payment_options: { payment_types: [{ show_amount: String(amount), show_currency_code: "RUB", average_show_price_per_day: String(amount / 4) }] },
+  });
+  const hotel = (id, name, km, rates) => ({
+    static_vm: {
+      master_id: id, otahotel_id: `h${id}`, name, address: "ул. Тестовая, 1", kind: "Hostel", latitude: 68.97, longitude: 33.08,
+      search_region_center_distance: km, region_catalog_slug: "russia/murmansk", rating_total: 8.1,
+    },
+    rates,
+  });
+  const serp = {
+    search_finished: true,
+    hotels: [
+      hotel(1, "Хостел Ягель", 0.78, [rate("Кровать в общем номере (общая ванная комната) (4 кровати)", 4155)]),
+      hotel(2, "Хостел 51", 0.44, [rate("Кровать в общем номере (6 кроватей)", 3000), rate("Двухместный номер Superior (общая ванная комната)", 6728)]),
+    ],
+  };
+  const q = { region: { name: "Мурманск", slug: "russia/murmansk", countryCode: "RU" }, checkIn: "2026-10-14", checkOut: "2026-10-18", nights: 4, checkedAt: "2026-09-14T13:19:49Z" };
+
+  const all = lodgingOffersFrom(serp, q);
+  assert.deepEqual(all.map((o) => [o.title.split(",")[0], o.price.amount, o.privateRoom]), [["Хостел 51", 3000, false], ["Хостел Ягель", 4155, false]]);
+
+  const privateOnly = lodgingOffersFrom(serp, { ...q, privateRoomOnly: true });
+  assert.equal(privateOnly.length, 1, "у Ягеля только кровати в общем номере");
+  const [room] = privateOnly;
+  assert.equal(room.price.amount, 6728);
+  assert.equal(room.privateRoom, true, "общая ванная допустима — это отдельный номер (О1)");
+  assert.equal(room.sharedBathroom, true);
+  assert.deepEqual(room.priceCovers, { travelers: 1, checkIn: "2026-10-14", checkOut: "2026-10-18", nights: 4 });
+  assert.equal(room.sourceUrl, "https://ostrovok.ru/hotel/russia/murmansk/mid2/h2/?dates=14.10.2026-18.10.2026&guests=1");
+  assert.match(room.note, /бесплатная отмена до 2026-10-13/);
+});
+
+test("liveLodging: город через подсказку Ostrovok, выдача подменена — браузер в тесте не запускается", async () => {
+  globalThis.fetch = async (url) => {
+    assert.match(String(url), /multicomplete\.json\?query=/);
+    return json({ regions: [{ id: 842, type: "City", name: "Шымкент", country_code: "KZ", slug: "kazakhstan/shymkent" }], hotels: [] });
+  };
+  const urls = [];
+  const r = await liveLodging(
+    { city: "Шымкент", checkIn: "2026-09-16", nights: 1 },
+    { serp: async (u) => (urls.push(u), { serp: { search_finished: true, hotels: [] } }) },
+  );
+  assert.equal(r.problem, undefined);
+  assert.equal(r.checkOut, "2026-09-17");
+  assert.deepEqual(urls, ["https://ostrovok.ru/hotel/kazakhstan/shymkent/?dates=16.09.2026-17.09.2026&guests=1&sort=price.asc&type_tab=hotels&cur=RUB"]);
+
+  const bad = await liveLodging({ city: "Шымкент", checkIn: "2026-09-16", nights: 0 });
+  assert.match(bad.problem, /nights/);
 });

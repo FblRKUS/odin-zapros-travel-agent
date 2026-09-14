@@ -13,7 +13,7 @@
 import { searchOffers, priceRub } from "./snapshot.mjs";
 import { pricePackage, comparePackages } from "./pricing.mjs";
 import { routeCost, departureBoard, nearbyDates, placesForGoal, PLACE_GOALS, DAY_MS } from "./sources.mjs";
-import { liveFlights, liveSchedule } from "./live.mjs";
+import { liveFlights, liveLodging, liveSchedule } from "./live.mjs";
 
 // Защита от зацикливания, а не норма. Цель PRD «полный пакет не больше чем за 3 уточнения» мерит прогон
 // (scenarios/eval.mjs). Жёсткий запрет на четвёртый вопрос заставлял агента угадывать там, где по правилам
@@ -49,6 +49,7 @@ search_flights_live: город назначения не указывай, ес
 Поезда, автобусы и точное расписание рейсов между городами, в том числе между странами, — search_transport_live.
 Когда нужно выехать в соседнюю страну или ехать недалеко, проверь и наземный транспорт до ближайших городов:
 он часто дешевле самолёта.
+Жильё для поездок вне снимка — search_lodging_live; если нужен отдельный номер — privateRoomOnly.
 Дату и время прилёта бери из найденного билета — у пользователя их не спрашивай, он их не знает.
 «(+1)» в названии рейса значит прилёт на следующий день. Ночь накануне — ночь перед датой прилёта:
 прилёт 15-го в 04:55 — это ночь с 14-го на 15-е.
@@ -368,6 +369,29 @@ export const TOOLS = [
   {
     type: "function",
     function: {
+      name: "search_lodging_live",
+      description:
+        "Живой поиск жилья в городе на даты по выдаче Ostrovok — для поездок, которых нет в снимке. До 20 самых дешёвых " +
+        "вариантов: цена за весь срок, тип номера (кровать в общем номере отмечена), расстояние до центра, отмена. " +
+        "Найденные id передавай в price_package.",
+      parameters: {
+        type: "object",
+        properties: {
+          city: { type: "string", description: "Город по-русски" },
+          checkIn: { type: "string", description: "Дата заезда, YYYY-MM-DD" },
+          nights: { type: "integer", minimum: 1, maximum: 30, description: "Число ночей" },
+          guests: { type: "integer", minimum: 1, maximum: 6, description: "Число гостей; по умолчанию 1" },
+          privateRoomOnly: { type: "boolean", description: "Только отдельный номер, без кроватей в общем номере" },
+          maxDistanceKm: { type: "number", minimum: 0, description: "Не дальше этого расстояния от центра, км" },
+        },
+        required: ["city", "checkIn", "nights"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "ask_user",
       description:
         "Задаёт пользователю один уточняющий вопрос с готовыми вариантами ответа и завершает текущий ход — " +
@@ -549,8 +573,9 @@ export function pricePackageTool(snapshot, args) {
         : night
           ? night.next
           : absent.length > 0
-            ? `Скажи пользователю прямо, чего нет в пакете (${absent.join(", ")}): для маршрутов вне снимка это пока не ищется. ` +
-              "Цены билетов — из кэша: назови дату обновления кэша и скажи, что перед покупкой цену надо проверить по ссылке"
+            ? `В пакете нет: ${absent.join(", ")}. Если пользователю нужно жильё — найди его через search_lodging_live и повтори ` +
+              "price_package; местный транспорт и план по дням для поездок вне снимка пока не ищутся — скажи об этом прямо. " +
+              "Цены живых предложений примерные: скажи, что перед покупкой их надо проверить по ссылке"
             : "Используй totalRub и breakdown в ответе пользователю (С1)",
     ...result,
   };
@@ -639,6 +664,43 @@ export async function searchTransportLiveTool(args) {
     next:
       "Варианты без цены не клади в price_package и не называй самыми дешёвыми: покажи их пользователю со ссылкой " +
       "на расписание и скажи, что цену надо проверить у перевозчика. Варианты с ценой передавай в price_package",
+  };
+}
+
+export async function searchLodgingLiveTool(args) {
+  const result = await liveLodging(args ?? {});
+  if (result.problem) {
+    return {
+      status: "error",
+      summary: result.say,
+      next:
+        "Проверь город по-русски, дату заезда YYYY-MM-DD и число ночей и повтори один раз; если снова не выйдет — " +
+        "скажи пользователю, что жильё сейчас найти не удалось",
+      problem: result.problem,
+    };
+  }
+  for (const o of result.offers) liveOffers.set(o.id, o);
+  while (liveOffers.size > LIVE_OFFERS_LIMIT) liveOffers.delete(liveOffers.keys().next().value);
+  const where = `${result.region.name}, ${args?.checkIn} — ${result.checkOut}`;
+  if (result.offers.length === 0) {
+    return {
+      status: "warning",
+      summary: `Живой поиск жилья: подходящих вариантов нет (${where})`,
+      next: "Ослабь одно условие (расстояние, отдельный номер) или попробуй соседние даты и скажи об этом пользователю; варианты не выдумывай",
+    };
+  }
+  const shown = result.offers.slice(0, BRIEF_LIMIT);
+  return {
+    status: "ok",
+    summary:
+      `Живой поиск жилья (${where}), найдено ${result.offers.length}: ` +
+      shown
+        .map((o) => `${o.id}: ${o.title}, ${Math.round(o.price.amount)} ${o.price.currency} за ${o.priceCovers.nights} н.${o.privateRoom ? "" : ", кровать в общем номере"}`)
+        .join("; ") +
+      (result.offers.length > shown.length ? `; и ещё ${result.offers.length - shown.length}` : ""),
+    next:
+      "Выбери подходящее по условиям запроса (отдельный номер — не кровать в общем номере, О1) и передай id в price_package " +
+      "вместе с дорогой. Цены живые, но примерные — скажи, что перед бронированием их надо проверить по ссылке",
   };
 }
 
@@ -975,6 +1037,8 @@ async function dispatchTool(name, args, snapshot, askUserCount) {
       return searchFlightsLiveTool(args);
     case "search_transport_live":
       return searchTransportLiveTool(args);
+    case "search_lodging_live":
+      return searchLodgingLiveTool(args);
     case "ask_user":
       return askUserTool(args, askUserCount);
     default:
@@ -998,6 +1062,7 @@ const TOOL_PROGRESS = {
   compare_packages: "Сравниваю варианты",
   search_flights_live: "Ищу билеты в живом источнике",
   search_transport_live: "Смотрю поезда, автобусы и рейсы в расписании",
+  search_lodging_live: "Ищу жильё на Ostrovok",
   ask_user: "Формулирую уточняющий вопрос",
 };
 
