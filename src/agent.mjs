@@ -844,9 +844,10 @@ const BOTHUB_URL = "https://openai.bothub.chat/v1/chat/completions";
 // похоже, ошибочно перенесён из имени провайдера.
 const MODEL = "gpt-oss-120b";
 // Без таймаута зависший шлюз повесил бы ход навсегда — maxRounds тут не спасает, он считает
-// раунды, а не время одного chat(). Значение большое: модель рассуждает и стримит долго,
-// обрубать на восьмой секунде, как OSRM/Расписания в sources.mjs, нельзя.
-const BOTHUB_TIMEOUT_MS = 60_000;
+// раунды, а не время одного chat(). Лимит — на тишину шлюза, а не на весь ответ: модель рассуждает
+// и стримит дольше минуты, и пока куски идут, обрывать нельзя (в браузере 2026-09-14 общий лимит
+// 60 с оборвал шестой раунд при идущем потоке).
+const BOTHUB_IDLE_MS = 60_000;
 
 // Стриминг в формате OpenAI: рассуждение приходит в delta.reasoning отдельно от delta.content
 // (проверено вживую 2026-09-13, docs/architecture.md → «Проверено»). onDelta прокидывает оба
@@ -855,9 +856,19 @@ const BOTHUB_TIMEOUT_MS = 60_000;
 // stream_options.include_usage просим отдельно: без него шлюз в потоковом режиме usage не шлёт.
 // Приходит она отдельным чанком в конце (обычно с пустым choices) — usage.cost уже в долларах,
 // собственная таблица цен не нужна и не будет расходиться со сменой тарифов шлюза.
-async function defaultChat({ messages, tools, onDelta }) {
+export async function defaultChat({ messages, tools, onDelta, idleMs = BOTHUB_IDLE_MS }) {
   const apiKey = process.env.BOTHUB_API_KEY;
   if (!apiKey) throw new Error("нет BOTHUB_API_KEY в переменных окружения");
+
+  // Таймер тишины: заводится заново на каждом куске потока. unref — не держать процесс после ответа.
+  const controller = new AbortController();
+  let idle;
+  const touch = () => {
+    clearTimeout(idle);
+    idle = setTimeout(() => controller.abort(new Error(`шлюз молчит дольше ${idleMs / 1000} с`)), idleMs);
+    idle.unref?.();
+  };
+  touch();
 
   const res = await fetch(BOTHUB_URL, {
     method: "POST",
@@ -870,7 +881,7 @@ async function defaultChat({ messages, tools, onDelta }) {
       stream: true,
       stream_options: { include_usage: true },
     }),
-    signal: AbortSignal.timeout(BOTHUB_TIMEOUT_MS),
+    signal: controller.signal,
   });
   if (!res.ok || !res.body) {
     const text = await res.text().catch(() => "");
@@ -915,6 +926,7 @@ async function defaultChat({ messages, tools, onDelta }) {
   while (true) {
     const { value, done } = await reader.read();
     if (done) break;
+    touch();
     buffer += decoder.decode(value, { stream: true });
     let sep;
     while ((sep = buffer.indexOf("\n\n")) >= 0) {
@@ -926,6 +938,7 @@ async function defaultChat({ messages, tools, onDelta }) {
     }
   }
 
+  clearTimeout(idle);
   const toolCalls = [...toolCallsByIndex.values()].filter((tc) => tc.function.name);
   return {
     role: "assistant",

@@ -24,7 +24,7 @@ import {
   validateToolArgs,
   compactHistory,
 } from "./agent.mjs";
-import { ASK_USER_GUARD, searchOffersTool as searchOffersToolForRounds } from "./agent.mjs";
+import { ASK_USER_GUARD, defaultChat, searchOffersTool as searchOffersToolForRounds } from "./agent.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const referencePath = join(here, "..", "scenarios", "reference-v1.json");
@@ -558,4 +558,42 @@ await test("runTurn: подписчик onEvent падает — ход всё �
   });
   assert.equal(r.reply, "Ок");
   assert.ok(received > 0);
+});
+
+// Шлюз присылает куски потока с паузой gapMs; при обрыве запроса поток падает, как у настоящего fetch.
+function slowGateway(texts, gapMs) {
+  return async (_url, { signal }) =>
+    new Response(
+      new ReadableStream({
+        async start(ctrl) {
+          signal.addEventListener("abort", () => ctrl.error(signal.reason));
+          for (const text of texts) {
+            await new Promise((r) => setTimeout(r, gapMs));
+            if (signal.aborted) return;
+            ctrl.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`));
+          }
+          if (!signal.aborted) ctrl.close();
+        },
+      }),
+    );
+}
+
+test("defaultChat обрывает запрос по тишине шлюза, а не по длине ответа", async () => {
+  const realFetch = globalThis.fetch;
+  const realKey = process.env.BOTHUB_API_KEY;
+  process.env.BOTHUB_API_KEY = "тест";
+  try {
+    // Ответ идёт 250 мс при лимите тишины 100 мс — куски приходят чаще лимита, обрывать нельзя.
+    globalThis.fetch = slowGateway(["а", "б", "в", "г", "д"], 50);
+    const ok = await defaultChat({ messages: [], tools: [], idleMs: 100 });
+    assert.equal(ok.content, "абвгд");
+
+    // Первый кусок не пришёл за 100 мс — это тишина, запрос обрывается с понятной причиной.
+    globalThis.fetch = slowGateway(["а"], 300);
+    await assert.rejects(defaultChat({ messages: [], tools: [], idleMs: 100 }), /шлюз молчит дольше 0.1 с/);
+  } finally {
+    globalThis.fetch = realFetch;
+    if (realKey === undefined) delete process.env.BOTHUB_API_KEY;
+    else process.env.BOTHUB_API_KEY = realKey;
+  }
 });
