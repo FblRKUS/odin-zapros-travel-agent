@@ -188,6 +188,7 @@ async function runScenario(scenario, snapshot, live) {
   let turn = null;
   let rounds = 0;
   let stoppedWaitingForUser = false;
+  const dialog = [];
 
   const startedAt = performance.now();
   for (let attempt = 0; attempt <= maxAttempts; attempt += 1) {
@@ -210,10 +211,11 @@ async function runScenario(scenario, snapshot, live) {
       break;
     }
     userText = answerFor(scenario.hiddenFacts, asked.question);
+    dialog.push(`${asked.question} → ${userText}`);
   }
   const elapsedMs = performance.now() - startedAt;
 
-  return { turn, askUserRounds: rounds, stoppedWaitingForUser, elapsedMs };
+  return { turn, askUserRounds: rounds, stoppedWaitingForUser, elapsedMs, dialog };
 }
 
 // Ответ тестового пользователя — из hiddenFacts по словам вопроса, на неожиданный вопрос «реши сам».
@@ -332,6 +334,7 @@ function evaluateRun(scenario, snapshot, run) {
     goal: scenario.goal,
     geo: scenario.geo,
     askUserRounds,
+    dialog: run.dialog ?? [],
     clarificationLimit: scenario.expected?.maxClarificationRounds ?? 3,
     withinClarificationLimit: !stoppedWaitingForUser && askUserRounds <= (scenario.expected?.maxClarificationRounds ?? 3),
     fullPackage,
@@ -504,6 +507,10 @@ function printReport({ file, live, allScenarios, approved, drafts, results }) {
       for (const why of r.incomplete) console.log(`  - неполный пакет: ${why}`);
       for (const p of r.problems) console.log(`  - ${p}`);
       for (const b of r.verifiability.bad) console.log(`  - проверяемость: ${b}`);
+    }
+    if (r.dialog.length > 0) {
+      console.log(`\n${r.id} — уточнения (вопрос агента → ответ тестового пользователя):`);
+      for (const d of r.dialog) console.log(`  - ${d}`);
     }
   }
 }
