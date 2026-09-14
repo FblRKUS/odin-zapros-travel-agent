@@ -507,6 +507,7 @@ await test("search_offers бережёт раунды: id в сводке, по�
   // рейс искался на дату события (22-е), хотя вылетает 19-го; поле city отклонялось схемой.
   const found = searchOffersToolForRounds(snapshot, { component: "transport_out", from: "Екатеринбург", to: "Ханчжоу" });
   assert.match(found.summary, /svx_hgh_out \(2026-09-19/, "id и дата найденного должны быть в summary, которое переживает сжатие истории");
+  assert.match(found.summary, /svx_hgh_out \(2026-09-19 \d\d:\d\d → 2026-09-\d\d \d\d:\d\d/, "у транспорта в summary — прибытие с датой, а не только дата вылета");
   const byEventDate = searchOffersToolForRounds(snapshot, { component: "transport_out", from: "Екатеринбург", to: "Ханчжоу", date: "2026-09-22" });
   assert.equal(byEventDate.status, "warning");
   assert.ok(byEventDate.offers.some((o) => o.id === "svx_hgh_out"), "без даты должно найтись то, что есть по маршруту");
@@ -608,11 +609,14 @@ test("price_package требует решения про ночь наканун
   assert.match(notAsked.next, /ask_user/);
   assert.equal(pricePackageTool(snap, { offerIds: krsk, nightBeforeAnswered: true }).status, "ok");
 
-  // Самарканд: прилёт в 04:55 — ночь накануне обязательна, и ответ пользователя её не отменяет.
+  // Самарканд: прилёт 15-го в 04:55 — ночь с 14-го на 15-е берётся по умолчанию, без вопроса;
+  // но если пользователь сам отказался («отдохну в аэропорту»), его решение сильнее умолчания.
   const skd = ["skd_n459_28270_out", "skd_n459_28270_back", "skd_bus", "skd_registan"];
-  const noEve = pricePackageTool(snap, { offerIds: [...skd, "skd_muborak_3n"], nightBeforeAnswered: true });
+  const noEve = pricePackageTool(snap, { offerIds: [...skd, "skd_muborak_3n"] });
   assert.equal(noEve.status, "warning");
+  assert.match(noEve.summary, /с 2026-10-14 на 2026-10-15/);
   assert.match(noEve.next, /заездом 2026-10-14/);
+  assert.equal(pricePackageTool(snap, { offerIds: [...skd, "skd_muborak_3n"], nightBeforeAnswered: true }).status, "ok");
   assert.equal(pricePackageTool(snap, { offerIds: [...skd, "skd_muborak_4n"] }).status, "ok");
 });
 
