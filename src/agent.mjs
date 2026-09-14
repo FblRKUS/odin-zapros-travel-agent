@@ -866,6 +866,7 @@ export async function planTripTool(args, deps) {
       `${v.label}: ${rubText(v.totalRub)}, ${v.city}, в дороге ${hoursText(v.travelMinutes)}, ночей на месте ${v.nights}. ` +
       `Туда: ${v.out.title} — ${rubText(v.out.price.amount)}. Обратно: ${v.back.title} — ${rubText(v.back.price.amount)}.` +
       (v.lodging ? ` Жильё: ${v.lodging.title} — ${rubText(v.lodging.price.amount)}.` : "") +
+      (v.localTransport ? ` ${v.localTransport.title} — ${rubText(v.localTransport.price.amount)} (ориентировочно).` : "") +
       (v.dayPlan ? ` ${v.dayPlan.title}.` : "") +
       (v.notes.length > 0 ? ` Важно: ${v.notes.join("; ")}.` : ""),
   );
@@ -880,7 +881,7 @@ export async function planTripTool(args, deps) {
     next:
       "Покажи пользователю варианты этими числами и компромисс между ними; карточка первого варианта уже в чате. " +
       "Если в «Важно» есть вопрос — задай его через ask_user и повтори plan_trip с ответом. Цены живые и примерные — перед покупкой проверить по ссылкам",
-    package: packageOf([first.out, first.back, first.lodging, first.dayPlan]),
+    package: packageOf([first.out, first.back, first.lodging, first.localTransport, first.dayPlan]),
   };
 }
 
@@ -1300,6 +1301,7 @@ export const TASK_PROMPT = `Ты — агент по подбору поездо
 возвращения; сколько человек; багаж; отдельный номер; лимиты бюджета; окна времени; цель поездки; приоритет.
 2. Если не хватает того, без чего поездку не собрать (откуда, когда, на сколько), — задай один вопрос через ask_user.
 Остальное бери по умолчанию: один человек, ручная кладь, приоритет — дешевле. «Дешево», «бюджетно» — приоритет уже назван.
+Вид транспорта из запроса («только самолётом», «без поездов», «на автобусе») передавай в transport — это жёсткое условие.
 3. Поездка туда и обратно — plan_trip; только билеты — find_tickets; только жильё — find_lodging. Визаран — выезд в другую
 страну и обратно: plan_trip с abroadOnly и без to. «Выехать до 17-го» — окно выезда с ближайшего дня по 16-е.
 4. Покажи результат: варианты, их суммы, разницу в рублях и часах, что не посчитано и почему. Все числа, даты и названия —
@@ -1314,6 +1316,11 @@ const TRIP_WHERE = {
   dateFrom: { type: "string", description: "Самый ранний день выезда, YYYY-MM-DD" },
   dateTo: { type: "string", description: "Самый поздний день выезда, YYYY-MM-DD, не дальше трёх дней от dateFrom; для одного дня не указывай" },
   baggage: { type: "string", enum: ["hand", "checked"], description: "hand — ручная кладь (по умолчанию), checked — нужен багаж" },
+  transport: {
+    type: "array",
+    items: { type: "string", enum: ["plane", "train", "bus", "suburban"] },
+    description: "Какими видами транспорта можно ехать; не указывай, если подходит любой. «Только самолётом» — [\"plane\"], «без самолётов» — [\"train\", \"bus\"]",
+  },
   arriveNotBefore: { type: "string", description: "Прибыть не раньше, ISO со смещением, например 2026-09-22T12:00:00+05:00" },
   arriveNotAfter: { type: "string", description: "Прибыть не позже, ISO со смещением" },
 };

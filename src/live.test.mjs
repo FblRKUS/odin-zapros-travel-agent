@@ -1,7 +1,16 @@
 // Самопроверка живого источника билетов на подменённом fetch — без сети и настоящего токена.
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { liveFlights, liveLodging, liveSchedule, lodgingOffersFrom, nearestForeignCities, trainTariffsFrom } from "./live.mjs";
+import {
+  liveFlights,
+  liveLodging,
+  liveSchedule,
+  liveTaxi,
+  lodgingOffersFrom,
+  nearestForeignCities,
+  parseTaxiTariff,
+  trainTariffsFrom,
+} from "./live.mjs";
 
 const originalFetch = globalThis.fetch;
 const originalEnv = { TRAVELPAYOUTS_TOKEN: process.env.TRAVELPAYOUTS_TOKEN, YANDEX_RASP_API_KEY: process.env.YANDEX_RASP_API_KEY };
@@ -250,4 +259,39 @@ test("liveLodging: город через подсказку Ostrovok, выдач
 
   const bad = await liveLodging({ city: "Шымкент", checkIn: "2026-09-16", nights: 0 });
   assert.match(bad.problem, /nights/);
+});
+
+test("parseTaxiTariff: три вида страниц тарифа Яндекс Такси", () => {
+  // Строки сняты со страниц 2026-09-14: Казань, Сочи, Ереван.
+  assert.deepEqual(
+    parseTaxiTariff("Тариф «Круглосуточно» ежедневно Минимальная стоимость (включено 4 мин и 1,5 км) — 99 ₽ Минимальная стоимость — не более 99 ₽ Далее по городу — не более 12 ₽/км,не более 7 ₽/мин"),
+    { base: 99, includedMin: 4, includedKm: 1.5, perKm: 12, perMin: 7, currency: "RUB" },
+  );
+  assert.deepEqual(
+    parseTaxiTariff("Минимальная стоимость — не более 99 ₽ Бесплатное ожидание — 2 мин Далее по городу — не более 15,5 ₽/км,не более 7 ₽/мин"),
+    { base: 99, includedMin: 0, includedKm: 0, perKm: 15.5, perMin: 7, currency: "RUB" },
+  );
+  assert.deepEqual(
+    parseTaxiTariff("Посадка в авто — 300 ֏ Бесплатное ожидание — 3 мин Стоимость поездки по городу — не более 60 ֏/км,не более 15 ֏/мин"),
+    { base: 300, includedMin: 0, includedKm: 0, perKm: 60, perMin: 15, currency: "AMD" },
+  );
+  assert.equal(parseTaxiTariff("Ошибка 404. Нет такой страницы"), null);
+});
+
+test("liveTaxi: две поездки по тарифу города в рублях по курсу; нет Яндекс Такси — понятная причина", async () => {
+  const lodging = { id: "h1", coordinates: [69.6, 42.3] };
+  const airport = { point: [66.98, 39.7], label: "аэропорт SKD", key: "SKD" };
+  const deps = {
+    tariff: async () => ({ tariff: { base: 4100, includedMin: 2, includedKm: 1, perKm: 1020, perMin: 450, currency: "UZS" }, url: "https://taxi.yandex.ru/samarkand/tariff/" }),
+    route: async ({ from }) => ({ km: 10, minutes: 20, rub: from[0] === 69.6 ? 20000 : 30000 }),
+    rate: async () => 0.0074,
+  };
+  const r = await liveTaxi({ city: "Самарканд", arrival: airport, departure: airport, lodging }, deps);
+  assert.equal(r.offer.price.amount, Math.round(50000 * 0.0074));
+  assert.equal(r.offer.price.currency, "RUB");
+  assert.deepEqual(r.offer.forLodgingIds, ["h1"]);
+  assert.match(r.offer.note, /50000 UZS по курсу ЦБ \+ 3%/);
+
+  const none = await liveTaxi({ city: "Шымкент", arrival: airport, departure: airport, lodging }, { ...deps, tariff: async () => ({ problem: "404", notFound: true }) });
+  assert.match(none.say, /Яндекс Такси в городе Шымкент нет/);
 });

@@ -3,7 +3,7 @@
 // универсальный plan_trip и частичные find_tickets и find_lodging; варианты — самый дешёвый и самый быстрый;
 // эталоны в поиске не участвуют (снимок подставляется вместо источников только в тестах).
 import { DAY_MS, PLACE_GOALS, placesForGoal } from "./sources.mjs";
-import { findCity, liveFlights, liveLodging, liveSchedule, nearestForeignCities } from "./live.mjs";
+import { airportCoordinates, findCity, liveFlights, liveLodging, liveSchedule, liveTaxi, nearestForeignCities } from "./live.mjs";
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_WINDOW_DAYS = 4;
@@ -13,7 +13,20 @@ const minutes = (o) => Math.round((Date.parse(o.arriveAt) - Date.parse(o.departA
 const inWindow = (iso, notBefore, notAfter) =>
   (!notBefore || Date.parse(iso) >= Date.parse(notBefore)) && (!notAfter || Date.parse(iso) <= Date.parse(notAfter));
 
-export const LIVE_SOURCES = { liveFlights, liveLodging, liveSchedule, nearestForeignCities, placesForGoal, findCity };
+export const LIVE_SOURCES = { liveFlights, liveLodging, liveSchedule, nearestForeignCities, placesForGoal, findCity, liveTaxi, airportCoordinates };
+
+// Откуда и куда едет такси: аэропорт — по коду из справочника; вокзал и автовокзал — центр города с пометкой,
+// координат станций у Расписаний нет (проверено 2026-09-14).
+async function pointOf(deps, leg, city, side) {
+  const code = side === "arrive" ? leg.arrivalAirport : leg.departureAirport;
+  if (leg.transport === "plane" && code) {
+    const point = await deps.airportCoordinates(code);
+    if (point) return { point, label: `аэропорт ${code}`, key: code };
+  }
+  const c = await deps.findCity(city);
+  if (typeof c?.coordinates?.lat !== "number") return null;
+  return { point: [c.coordinates.lon, c.coordinates.lat], label: leg.transport === "plane" ? "аэропорт" : "вокзал", key: "center", approx: true };
+}
 
 // Багаж (С9): по умолчанию хватает ручной клади; «с багажом» — только тарифы, где он включён.
 // У поездов поля нет — багаж они не ограничивают.
@@ -23,6 +36,9 @@ function baggageOk(o, baggage) {
   if (/без ручной клади/i.test(covers)) return false;
   return baggage !== "checked" || /и багаж/i.test(covers);
 }
+
+// Вид транспорта — жёсткое условие запроса (О1): «самый дешёвый, но только самолётом» не должен получить поезд.
+const modeOk = (o, transport) => !Array.isArray(transport) || transport.length === 0 || transport.includes(o.transport);
 
 // Дорога на день: поезда и автобусы из Расписаний (цены поездов — со страницы) и авиабилеты из кэша.
 // Без цены вариант в сумму не сложить — такие идут отдельным списком. Одинаковые поиски не повторяем.
@@ -127,10 +143,10 @@ export async function planTrip(p = {}, deps = LIVE_SOURCES) {
     const outs = [];
     for (const date of days) {
       const { priced } = await legs({ from, to: city.name, date, component: "transport_out" });
-      outs.push(...priced.filter((o) => baggageOk(o, p.baggage) && inWindow(o.arriveAt, p.arriveNotBefore, p.arriveNotAfter)));
+      outs.push(...priced.filter((o) => modeOk(o, p.transport) && baggageOk(o, p.baggage) && inWindow(o.arriveAt, p.arriveNotBefore, p.arriveNotAfter)));
     }
     if (outs.length === 0) {
-      checked.push(`${city.name}: дороги туда с ценой на ${days.join(", ")} нет`);
+      checked.push(`${city.name}: дороги туда с ценой${p.transport?.length ? ` (${p.transport.join(", ")})` : ""} на ${days.join(", ")} нет`);
       continue;
     }
     // Обратный путь — для двух самых дешёвых вариантов туда и самого быстрого: каждый поиск поездов — заход браузера.
@@ -141,6 +157,7 @@ export async function planTrip(p = {}, deps = LIVE_SOURCES) {
       const backs = priced.filter(
         (b) =>
           Date.parse(b.departAt) > Date.parse(out.arriveAt) &&
+          modeOk(b, p.transport) &&
           baggageOk(b, p.baggage) &&
           inWindow(b.departAt, p.returnDepartNotBefore, p.returnDepartNotAfter),
       );
@@ -181,13 +198,20 @@ export async function planTrip(p = {}, deps = LIVE_SOURCES) {
         continue;
       }
     }
-    const totalRub = cost(c) + (lodging ? rub(lodging) : 0);
+    // Доезд (С4, С5): такси от аэропорта или вокзала до жилья и обратно по тарифу Яндекс Такси города.
+    let localTransport = null;
+    if (lodging) {
+      const [arrival, departure] = await Promise.all([pointOf(deps, c.out, c.city, "arrive"), pointOf(deps, c.back, c.city, "depart")]);
+      const taxi = arrival && departure ? await deps.liveTaxi({ city: c.city, arrival, departure, lodging }) : { say: "доезд не посчитать: не нашлись координаты" };
+      if (taxi.offer) localTransport = taxi.offer;
+      else notes.push(taxi.say);
+    }
+    const totalRub = cost(c) + (lodging ? rub(lodging) : 0) + (localTransport ? rub(localTransport) : 0);
     if (p.maxTotalRub !== undefined && totalRub > p.maxTotalRub) {
       checked.push(`${c.city}: ${Math.round(totalRub)} ₽ — дороже общего лимита ${p.maxTotalRub} ₽`);
       continue;
     }
-    notes.push("стоимость доезда по городу пока не посчитана");
-    full.push({ city: c.city, totalRub, travelMinutes: time(c), nights, out: c.out, back: c.back, lodging, dayPlan: null, notes });
+    full.push({ city: c.city, totalRub, travelMinutes: time(c), nights, out: c.out, back: c.back, lodging, localTransport, dayPlan: null, notes });
   }
   if (full.length === 0) return { variants: [], checked: [...new Set(checked)], days };
 
@@ -226,7 +250,7 @@ export async function findTickets(p = {}, deps = LIVE_SOURCES) {
     let found = 0;
     for (const date of days) {
       const r = await legs({ from: p.from, to: city.name, date, component: "transport_out" });
-      const ok = r.priced.filter((o) => baggageOk(o, p.baggage) && inWindow(o.arriveAt, p.arriveNotBefore, p.arriveNotAfter));
+      const ok = r.priced.filter((o) => modeOk(o, p.transport) && baggageOk(o, p.baggage) && inWindow(o.arriveAt, p.arriveNotBefore, p.arriveNotAfter));
       outs.push(...ok);
       unpriced.push(...r.unpriced);
       found += ok.length;
@@ -234,7 +258,7 @@ export async function findTickets(p = {}, deps = LIVE_SOURCES) {
     if (found === 0) checked.push(`${city.name}: дороги туда с ценой на ${days.join(", ")} нет`);
     else if (p.returnDate) {
       const r = await legs({ from: city.name, to: p.from, date: p.returnDate, component: "transport_back" });
-      backs.push(...r.priced.filter((b) => baggageOk(b, p.baggage)));
+      backs.push(...r.priced.filter((b) => modeOk(b, p.transport) && baggageOk(b, p.baggage)));
     }
   }
   const byPrice = (a, b) => rub(a) - rub(b);

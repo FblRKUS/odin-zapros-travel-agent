@@ -1,7 +1,7 @@
 // Живые источники — предложения под произвольный запрос, которых нет в снимке эталонов
 // (решение автора 2026-09-14: агент ищет варианты, а не летает по 10 шаблонам).
 // Билеты — кэш поисков Aviasales через Travelpayouts Data API. Ошибки — данными: { problem, say }.
-import { DAY_MS } from "./sources.mjs";
+import { DAY_MS, routeCost } from "./sources.mjs";
 
 const TIMEOUT_MS = 25_000;
 const PRICES_URL = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates";
@@ -55,6 +55,7 @@ async function cityDirectory() {
         coordinates: c.coordinates ?? null,
         airport: c.has_flightable_airport === true,
         timeZone: c.time_zone ?? null,
+        nameEn: c.name_translations?.en ?? null,
       },
     ]),
   );
@@ -129,6 +130,10 @@ function toOffer(f, component, origin, cities) {
       `${f.transfers ? `пересадок: ${f.transfers}` : "прямой"}${duration}`,
     route: { from: origin.name, to: dest.name },
     country: dest.countryCode,
+    transport: "plane",
+    // Коды аэропортов — чтобы посчитать такси от аэропорта прилёта и до аэропорта вылета.
+    arrivalAirport: f.destination_airport ?? null,
+    departureAirport: f.origin_airport ?? null,
     departAt: f.departure_at,
     arriveAt,
     price: { amount: f.price, currency: "RUB" },
@@ -521,4 +526,141 @@ export async function liveLodging({ city, checkIn, nights, guests = 1, privateRo
     (o) => typeof maxDistanceKm !== "number" || (o.distanceKm ?? Infinity) <= maxDistanceKm,
   );
   return { offers, region, checkOut, searchUrl };
+}
+
+// ---- Яндекс Такси: доезд от аэропорта или вокзала до жилья (решение автора 2026-09-14 — тарифы через Playwright) ----
+// Проверено 2026-09-14: страница taxi.yandex.ru/<город>/tariff/ — готовый текст без JSON, robots.txt её не закрывает.
+// Валюта — страны города. Шымкент — 404: Яндекс Такси там нет. Ереван и Стамбул оформлены «Посадка в авто».
+const TAXI_CURRENCIES = { "₽": "RUB", сум: "UZS", "₸": "KZT", сом: "KGS", "₾": "GEL", "֏": "AMD", "₺": "TRY" };
+const CUR = "(₽|сум|₸|сом|₾|֏|₺)";
+// ponytail: адреса страниц, не совпадающие с английским названием города, — дописывать по мере встречи.
+const TAXI_SLUGS = { "Санкт-Петербург": "spb", Екатеринбург: "ekb" };
+const toNum = (s) => Number(String(s).replace(/[\s  ]/g, "").replace(",", "."));
+
+export function parseTaxiTariff(text) {
+  const t = String(text ?? "").replace(/\s+/g, " ");
+  const minimal = t.match(new RegExp(`Минимальная стоимость(?: \\(включено ([\\d,]+) мин и ([\\d,]+) км\\))? — (?:не более )?([\\d\\s,]+?) ${CUR}`));
+  const boarding = minimal ? null : t.match(new RegExp(`Посадка в авто — ([\\d\\s,]+?) ${CUR}`));
+  const per = t.match(new RegExp(`(?:Далее по городу|Стоимость поездки по городу) — не более ([\\d\\s,]+?) ${CUR}\\/км(?:, ?не более ([\\d\\s,]+?) ${CUR}\\/мин)?`));
+  if ((!minimal && !boarding) || !per) return null;
+  return {
+    base: toNum(minimal ? minimal[3] : boarding[1]),
+    includedMin: minimal?.[1] ? toNum(minimal[1]) : 0,
+    includedKm: minimal?.[2] ? toNum(minimal[2]) : 0,
+    perKm: toNum(per[1]),
+    perMin: per[3] ? toNum(per[3]) : 0,
+    currency: TAXI_CURRENCIES[minimal ? minimal[4] : boarding[2]],
+  };
+}
+
+// Курс ЦБ плюс 3% за конвертацию (С6), XML на процесс один раз. Нет курса — null.
+const CBR_URL = "https://www.cbr.ru/scripts/XML_daily.asp";
+let cbrCache = null;
+export async function rubPerUnit(currency) {
+  if (currency === "RUB") return 1;
+  cbrCache ??= fetch(CBR_URL, { signal: AbortSignal.timeout(TIMEOUT_MS) })
+    .then((r) => r.arrayBuffer())
+    .then((b) => new TextDecoder("windows-1251").decode(b))
+    .catch(() => null);
+  const xml = await cbrCache;
+  if (!xml) {
+    cbrCache = null;
+    return null;
+  }
+  const m = xml.match(new RegExp(`<CharCode>${currency}</CharCode>\\s*<Nominal>(\\d+)</Nominal>\\s*<Name>[^<]*</Name>\\s*<Value>([\\d,]+)</Value>`));
+  return m ? (toNum(m[2]) / Number(m[1])) * 1.03 : null;
+}
+
+// Координаты аэропорта по коду — из справочника Travelpayouts (~2,5 МБ, на процесс один раз). Нет — null.
+let airportsCache = null;
+export async function airportCoordinates(code) {
+  airportsCache ??= getJson("https://api.travelpayouts.com/data/ru/airports.json").then((r) =>
+    Array.isArray(r.json) ? new Map(r.json.filter((a) => a.coordinates).map((a) => [a.code, [a.coordinates.lon, a.coordinates.lat]])) : null,
+  );
+  const map = await airportsCache;
+  if (!map) airportsCache = null;
+  return map?.get(code) ?? null;
+}
+
+// Тариф города со страницы Яндекс Такси через Playwright; на процесс один раз для города (кроме сбоев).
+const tariffCache = new Map();
+export function taxiTariffFromPage(city) {
+  if (!tariffCache.has(city)) {
+    tariffCache.set(
+      city,
+      loadTaxiTariff(city).then((r) => {
+        if (r.problem && !r.notFound) tariffCache.delete(city);
+        return r;
+      }),
+    );
+  }
+  return tariffCache.get(city);
+}
+
+async function loadTaxiTariff(city) {
+  let slug = TAXI_SLUGS[city];
+  if (!slug) {
+    const [c, dir] = await Promise.all([findCity(city), cityDirectory()]);
+    const en = !c.problem && !dir.problem ? dir.get(c.code)?.nameEn : null;
+    if (!en) return { problem: `нет английского названия города «${city}» для адреса страницы тарифа` };
+    slug = en.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
+  }
+  const url = `https://taxi.yandex.ru/${slug}/tariff/`;
+  let chromium;
+  try {
+    ({ chromium } = await import("playwright-core"));
+  } catch {
+    return { problem: "нет playwright-core — выполни npm install" };
+  }
+  let browser;
+  try {
+    browser = await chromium.launch({ channel: "chrome", headless: true });
+    const page = await browser.newPage({ locale: "ru-RU" });
+    const resp = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    if (resp?.status() === 404) return { problem: `страницы тарифа нет: ${url}`, notFound: true };
+    const tariff = parseTaxiTariff(await page.evaluate(() => document.body.innerText));
+    return tariff ? { tariff, url } : { problem: `тариф на странице не распознан: ${url}` };
+  } catch (e) {
+    return { problem: `страница тарифа Яндекс Такси: ${String(e.message).split("\n")[0]}` };
+  } finally {
+    await browser?.close();
+  }
+}
+
+/**
+ * Такси: от точки прибытия до жилья и от жилья до точки отъезда. Точки — { point: [долгота, широта], label, key, approx }.
+ * Успех: { offer } — local_transport в рублях, привязан к жилью (forLodgingIds). Неудача: { problem, say }.
+ */
+export async function liveTaxi({ city, arrival, departure, lodging }, deps = { tariff: taxiTariffFromPage, route: routeCost, rate: rubPerUnit }) {
+  if (!Array.isArray(lodging?.coordinates)) return { problem: "у жилья нет координат", say: "доезд не посчитать: у жилья нет координат" };
+  const t = await deps.tariff(city);
+  if (t.problem) {
+    return { problem: t.problem, say: t.notFound ? `доезд не посчитать: Яндекс Такси в городе ${city} нет` : "доезд не посчитать: тариф Яндекс Такси не загрузился" };
+  }
+  const [there, back] = await Promise.all([
+    deps.route({ from: arrival.point, to: lodging.coordinates, tariff: t.tariff }),
+    deps.route({ from: lodging.coordinates, to: departure.point, tariff: t.tariff }),
+  ]);
+  if (there.problem || back.problem) return { problem: there.problem ?? back.problem, say: "доезд не посчитать: маршрут не построился" };
+  const perUnit = await deps.rate(t.tariff.currency);
+  if (!perUnit) return { problem: `нет курса ${t.tariff.currency}`, say: `доезд не посчитать: нет курса ${t.tariff.currency}` };
+  const local = t.tariff.currency === "RUB" ? "" : `; ${Math.round(there.rub + back.rub)} ${t.tariff.currency} по курсу ЦБ + 3%`;
+  return {
+    offer: {
+      id: `live_taxi_${lodging.id}_${arrival.key}_${departure.key}`,
+      component: "local_transport",
+      title: `Такси: ${arrival.label} → жильё ${there.km.toFixed(1).replace(".", ",")} км, жильё → ${departure.label} ${back.km.toFixed(1).replace(".", ",")} км`,
+      price: { amount: Math.round((there.rub + back.rub) * perUnit), currency: "RUB" },
+      priceCovers: { travelers: 1 },
+      forLodgingIds: [lodging.id],
+      note:
+        `Ориентировочно (С5): тариф Яндекс Такси — посадка или минимум ${t.tariff.base}, далее ${t.tariff.perKm} за км и ${t.tariff.perMin} за мин ` +
+        `(${t.tariff.currency}), маршрут OSRM${local}` +
+        (arrival.approx || departure.approx ? "; вокзал взят как центр города — координат станции у источника нет" : ""),
+      sourceUrl: t.url,
+      checkedAt: `${new Date().toISOString().slice(0, 19)}Z`,
+      foundVia: "other",
+      live: true,
+    },
+  };
 }

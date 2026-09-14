@@ -3,9 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { findTickets, planTrip } from "./trips.mjs";
 
+// Вид транспорта: у фейковых самолётов есть багаж в тарифе, у поездов — нет; этим и различаем.
 const leg = (id, component, from, to, departAt, arriveAt, amount, baggage) => ({
   id, component, title: id, route: { from, to }, departAt, arriveAt, price: { amount, currency: "RUB" },
-  priceCovers: baggage ? { baggage } : {}, live: true,
+  priceCovers: baggage ? { baggage } : {}, transport: baggage ? "plane" : "train", live: true,
 });
 
 // По мотивам визарана из веб-чата 2026-09-14: в Шымкент ходит поезд (дёшево, долго) и летит самолёт (дорого, быстро),
@@ -37,6 +38,10 @@ function fakeSources() {
       return { offers: [{ id: `hotel_${q.checkIn}_${q.nights}`, component: "lodging", title: "Отель", price: { amount: 2626 * q.nights, currency: "RUB" }, live: true }] };
     },
     findCity: async () => ({ coordinates: { lat: 42.32, lon: 69.59 } }),
+    airportCoordinates: async () => [69.28, 41.26],
+    liveTaxi: async (q) => ({
+      offer: { id: `taxi_${q.lodging.id}`, component: "local_transport", title: `Такси: ${q.arrival.label} → жильё`, price: { amount: 500, currency: "RUB" }, forLodgingIds: [q.lodging.id], live: true },
+    }),
     placesForGoal: async (q) => {
       calls.places.push(q.goal);
       return { places: [{ name: "Цитадель Шымкента", distanceM: 1200 }], sourceUrl: "https://www.openstreetmap.org/" };
@@ -52,13 +57,19 @@ test("planTrip: самый дешёвый — поездом, самый быс�
   const [cheap, fast] = r.variants;
   assert.equal(cheap.label, "самый дешёвый");
   assert.deepEqual([cheap.out.id, cheap.back.id, cheap.lodging.id], ["train_out_2026-09-15", "train_back_2026-09-17", "hotel_2026-09-15_2"]);
-  assert.equal(cheap.totalRub, 1364 + 1376 + 2626 * 2);
+  assert.equal(cheap.totalRub, 1364 + 1376 + 2626 * 2 + 500, "в сумме и дорога, и жильё, и такси (С1)");
+  assert.deepEqual(cheap.localTransport.forLodgingIds, [cheap.lodging.id], "такси посчитано для выбранного жилья");
+  assert.match(cheap.localTransport.title, /вокзал/, "поезд приходит на вокзал, а не в аэропорт");
   assert.equal(fast.label, "самый быстрый");
   assert.deepEqual([fast.out.id, fast.back.id], ["fly_out", "fly_back"]);
   assert.equal(fast.travelMinutes, 120);
   assert.match(cheap.dayPlan.title, /Цитадель Шымкента \(1,2 км\)/);
   assert.ok(r.checked.some((c) => c.startsWith("Худжанд")), "что проверено и отсеяно — тоже в ответе");
   assert.ok(calls.lodging.length <= 4, "жильё ищется только для короткого списка кандидатов");
+
+  // «Самый дешёвый, но только самолётом»: поезд дешевле, но вид транспорта — жёсткое условие.
+  const planeOnly = await planTrip({ from: "Ташкент", to: "Шымкент", dateFrom: "2026-09-15", stayNights: 2, transport: ["plane"] }, deps);
+  assert.deepEqual(planeOnly.variants.map((v) => [v.out.id, v.back.id]), [["fly_out", "fly_back"]], "ни одного поезда ни туда, ни обратно");
 
   const fastFirst = await planTrip({ from: "Ташкент", to: "Шымкент", dateFrom: "2026-09-15", stayNights: 2, priority: "fastest" }, deps);
   assert.equal(fastFirst.variants[0].label, "самый быстрый", "приоритет «быстрее» ставит быстрый вариант первым");

@@ -738,6 +738,8 @@ test("plan_trip: текст для модели и карточка первог
     }),
     findCity: async () => ({}),
     placesForGoal: async () => ({ places: [] }),
+    airportCoordinates: async () => null,
+    liveTaxi: async () => ({ say: "доезд не посчитать: тест" }),
   };
   const r = await planTripTool({ from: "Ташкент", to: "Шымкент", dateFrom: "2026-09-15", stayNights: 1 }, deps);
   assert.equal(r.status, "ok", r.summary);
