@@ -14,6 +14,7 @@ import { searchOffers, priceRub } from "./snapshot.mjs";
 import { pricePackage, comparePackages } from "./pricing.mjs";
 import { routeCost, departureBoard, nearbyDates, placesForGoal, PLACE_GOALS, DAY_MS } from "./sources.mjs";
 import { liveFlights, liveLodging, liveSchedule, liveScheduleAbroad } from "./live.mjs";
+import { findRoundTrip } from "./trips.mjs";
 
 // Защита от зацикливания, а не норма. Цель PRD «полный пакет не больше чем за 3 уточнения» мерит прогон
 // (scenarios/eval.mjs). Жёсткий запрет на четвёртый вопрос заставлял агента угадывать там, где по правилам
@@ -57,6 +58,8 @@ search_flights_live: город назначения не указывай, ес
 «Дешево», «максимально дешево», «бюджетно» — приоритет уже назван: про «дешевле или быстрее» не спрашивай.
 Визаран — это выезд в другую страну: в поиске билетов ставь abroadOnly, внутренние направления не предлагай.
 Если на сегодня всё уже ушло, ищи на следующие дни в пределах срока из запроса.
+Поездку туда и обратно вне снимка, в том числе визаран, собирай одним вызовом find_round_trip_live: направления, дни,
+обратный путь и жильё переберёт код. Отдельные search_*_live нужны, только чтобы уточнить или заменить часть.
 Дату и время прилёта бери из найденного билета — у пользователя их не спрашивай, он их не знает.
 «(+1)» в названии рейса значит прилёт на следующий день. Ночь накануне — ночь перед датой прилёта:
 прилёт 15-го в 04:55 — это ночь с 14-го на 15-е.
@@ -393,6 +396,31 @@ export const TOOLS = [
           maxDistanceKm: { type: "number", minimum: 0, description: "Не дальше этого расстояния от центра, км" },
         },
         required: ["city", "checkIn", "nights"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "find_round_trip_live",
+      description:
+        "Собирает поездку туда и обратно под ключ для маршрутов вне снимка, в том числе визаран. Код сам перебирает дни " +
+        "выезда, поезда и авиабилеты туда, обратный путь через заданное число ночей и жильё на эти ночи, считает сумму и " +
+        "возвращает до трёх самых дешёвых вариантов с id. Без to и с abroadOnly направления подберёт код. Поиск долгий — вызывай один раз.",
+      parameters: {
+        type: "object",
+        properties: {
+          from: { type: "string", description: "Город отправления по-русски" },
+          to: { type: "string", description: "Город назначения по-русски; не указывай вместе с abroadOnly" },
+          abroadOnly: { type: "boolean", description: "Любой ближайший город другой страны — например, визаран" },
+          dateFrom: { type: "string", description: "Самый ранний день выезда, YYYY-MM-DD" },
+          dateTo: { type: "string", description: "Самый поздний день выезда, YYYY-MM-DD, не дальше трёх дней от dateFrom" },
+          stayNights: { type: "integer", minimum: 0, maximum: 14, description: "Сколько ночей провести на месте; 0 — вернуться в тот же день" },
+          guests: { type: "integer", minimum: 1, maximum: 6, description: "Число путешественников; по умолчанию 1" },
+          privateRoomOnly: { type: "boolean", description: "Жильё только отдельным номером" },
+        },
+        required: ["from", "dateFrom", "stayNights"],
         additionalProperties: false,
       },
     },
@@ -828,6 +856,44 @@ export async function searchLodgingLiveTool(args) {
   };
 }
 
+export async function findRoundTripLiveTool(args) {
+  const result = await findRoundTrip(args ?? {});
+  if (result.problem) {
+    return {
+      status: "error",
+      summary: result.say,
+      next:
+        "Проверь город по-русски, даты YYYY-MM-DD и число ночей и повтори один раз; если снова не выйдет — скажи пользователю, " +
+        "что варианты сейчас собрать не удалось",
+      problem: result.problem,
+    };
+  }
+  for (const opt of result.options) for (const o of [opt.out, opt.back, opt.lodging]) if (o) liveOffers.set(o.id, o);
+  while (liveOffers.size > LIVE_OFFERS_LIMIT) liveOffers.delete(liveOffers.keys().next().value);
+  const checked = result.checked.length > 0 ? ` Проверено без результата: ${result.checked.join("; ")}.` : "";
+  if (result.options.length === 0) {
+    return {
+      status: "warning",
+      summary: `Вариантов туда и обратно с ценой на ${result.days.join(", ")} не нашлось.${checked}`,
+      next: "Скажи пользователю, что проверено и почему не нашлось, и предложи сдвинуть даты или срок; варианты не выдумывай",
+    };
+  }
+  const money = (o) => `${Math.round(o.price.amount)} ₽`;
+  const lines = result.options.map(
+    (opt, i) =>
+      `Вариант ${i + 1} — ${Math.round(opt.totalRub)} ₽, ${opt.city}, ночей на месте: ${opt.nights}. ` +
+      `Туда ${opt.out.id}: ${opt.out.title}, ${money(opt.out)}. Обратно ${opt.back.id}: ${opt.back.title}, ${money(opt.back)}. ` +
+      (opt.lodging ? `Жильё ${opt.lodging.id}: ${opt.lodging.title}, ${money(opt.lodging)}.` : `${opt.lodgingNote}.`),
+  );
+  return {
+    status: "ok",
+    summary: `Собрано вариантов туда и обратно: ${result.options.length}. ${lines.join(" | ")}${checked}`,
+    next:
+      "Возьми самый дешёвый вариант, если запрос не говорит иного, передай все его id одним вызовом price_package и покажи " +
+      "пользователю; остальные варианты назови коротко для сравнения. Цены живые и примерные — скажи, что их надо проверить по ссылкам",
+  };
+}
+
 export function buildPackage(snapshot, result) {
   if (!result || !Array.isArray(result.breakdown) || result.breakdown.length === 0) return null;
   const byId = new Map((snapshot?.offers ?? []).map((o) => [o.id, o]));
@@ -1163,6 +1229,8 @@ async function dispatchTool(name, args, snapshot, askUserCount) {
       return searchTransportLiveTool(args);
     case "search_lodging_live":
       return searchLodgingLiveTool(args);
+    case "find_round_trip_live":
+      return findRoundTripLiveTool(args);
     case "ask_user":
       return askUserTool(args, askUserCount);
     default:
@@ -1187,6 +1255,7 @@ const TOOL_PROGRESS = {
   search_flights_live: "Ищу билеты в живом источнике",
   search_transport_live: "Смотрю поезда, автобусы и рейсы в расписании",
   search_lodging_live: "Ищу жильё на Ostrovok",
+  find_round_trip_live: "Собираю поездку туда и обратно — перебираю направления, дни и жильё",
   ask_user: "Формулирую уточняющий вопрос",
 };
 

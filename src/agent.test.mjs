@@ -346,8 +346,8 @@ await test("nearbyDatesTool: невалидный lodgingOfferId — валов�
 
 // ==================== 2. Форма схем инструментов ====================
 
-await test("TOOLS: одиннадцать инструментов с ожидаемыми именами", () => {
-  assert.equal(TOOLS.length, 11);
+await test("TOOLS: двенадцать инструментов с ожидаемыми именами", () => {
+  assert.equal(TOOLS.length, 12);
   assert.deepEqual(
     TOOLS.map((t) => t.function.name).sort(),
     [
@@ -355,6 +355,7 @@ await test("TOOLS: одиннадцать инструментов с ожида
       "compare_packages",
       "departure_board",
       "find_places",
+      "find_round_trip_live",
       "nearby_dates",
       "price_package",
       "route_cost",
